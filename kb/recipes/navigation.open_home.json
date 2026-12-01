@@ -1,0 +1,11 @@
+{
+  "workflow": "navigation.open_home",
+  "version": 1,
+  "status": "verified",
+  "source": "ported",
+  "description": "Chọn tab Trang chủ và xác minh tab đang được chọn.",
+  "slots": {},
+  "steps": [
+    {"op": "select_tab", "id": "home-tab"}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "workflow": "navigation.open_house_management",
+  "version": 1,
+  "status": "verified",
+  "source": "ported",
+  "description": "Mở Quản lý nhà từ Menu và xác minh tiêu đề màn hình.",
+  "slots": {},
+  "done_if": {"id": "house-management-header"},
+  "steps": [
+    {"op": "select_tab", "id": "home-menu-tab"},
+    {"op": "scroll_to", "id": "menu-manage-houses"},
+    {"op": "tap", "id": "menu-manage-houses", "strict": true},
+    {"op": "assert_exists", "id": "house-management-header"}
+  ]
+}

@@ -783,6 +783,58 @@ def stop_daemon_task(session_id: str = "", device_id: str = "") -> bool:
     return isinstance(data, dict) and data.get("status") == "stopped"
 
 
+def recipe_store():
+    """Kho recipe Test ID (``testid_recipe``), nạp được cả khi console chạy từ thư mục
+    của nó lẫn khi test import theo package."""
+    try:
+        import testid_recipe
+    except ImportError:
+        from apps.test_console import testid_recipe
+    return testid_recipe
+
+
+def fixed_workflow_hint(goal: str) -> str:
+    """Route a free-form Test ID request through KB without an LLM call.
+
+    Only lexical KB channels are used here: exact aliases first, then keyword
+    coverage.  Vector embedding and prompt composition are deliberately skipped,
+    so Test ID routing remains fast and does not consume model tokens.
+    """
+    try:
+        from artemis.knowledge.service import get_service
+        from fixed_hunonic import (
+            DEVICE_ACTION_WORKFLOWS, DIRECT_WORKFLOWS, MENU_WORKFLOWS,
+            TAB_WORKFLOWS, TIMER_WORKFLOWS, WORKFLOW_PATTERNS,
+        )
+
+        service = get_service()
+        store = service._store  # The console and service are one trusted process.
+        if store is None:
+            return ""
+        executable = (
+            set(DEVICE_ACTION_WORKFLOWS) | set(DIRECT_WORKFLOWS) | set(MENU_WORKFLOWS)
+            | set(TAB_WORKFLOWS) | set(TIMER_WORKFLOWS) | set(WORKFLOW_PATTERNS)
+            | {"scene.create_press"} | recipe_store().verified_ids()
+        )
+        exact = [item for item in store.search_exact(goal, "hunonic", None) if item in executable]
+        if exact:
+            return exact[0]
+        keyword = [
+            (workflow_id, coverage) for workflow_id, coverage in store.search_keyword(goal, "hunonic", None)
+            if workflow_id in executable and coverage >= service.keyword_min_coverage
+        ]
+        if not keyword:
+            return ""
+        keyword.sort(key=lambda item: item[1], reverse=True)
+        # Do not silently choose between two equally supported workflows.
+        if len(keyword) > 1 and keyword[0][1] == keyword[1][1]:
+            return ""
+        return keyword[0][0]
+    except Exception as exc:  # noqa: BLE001 - fixed runner still has legacy fallback
+        print(f"⚠ Không route được Test ID qua KB: {exc}")
+        return ""
+
+
 @dataclass
 class Task:
     id: str
@@ -806,6 +858,11 @@ class Task:
     ended_at: float | None = None
     exit_code: int | None = None
     log_path: str = ""
+    #: Đường chạy thật: ``recipe`` | ``recipe-draft`` | ``python`` (Test ID, 0 token),
+    #: ``pro-slim`` (Planner rút gọn theo workflow KB) | ``pro`` | ``flash``.
+    source: str = ""
+    recipe_workflow: str = ""
+    recipe_hash: str = ""
 
 
 class Runner:
@@ -905,20 +962,46 @@ class Runner:
         # hoàn chỉnh trong tab Knowledge — lúc đó dùng bản đã sửa và báo ARTEMIS
         # đừng ghép kiến thức lần nữa (xem ARTEMIS_KB_PRESUPPLIED).
         override = req.prompt_override.strip()
-        if not override:
+        source, recipe_workflow, digest, trusted_ids = req.profile, "", "", []
+        if req.profile == "fixed":
+            if package != "com.iot.hunonic" or not req.serial.strip():
+                raise RuntimeError("Chế độ Test ID yêu cầu chọn app Hunonic và thiết bị Android.")
+            store = recipe_store()
+            if req.recipe_draft:
+                # Chạy thử bản nháp: chỉ đường này mới được dùng recipe chưa duyệt.
+                draft = store.draft_recipe(req.recipe_draft)
+                if not draft or draft["status"] != "draft":
+                    raise RuntimeError("Không có bản nháp recipe chạy được cho workflow này.")
+                workflow = req.recipe_draft
+                arguments = store.slot_arguments(store.extract_slots(draft, goal))
+                source, recipe_workflow, digest = "recipe-draft", workflow, store.recipe_hash(draft)
+            else:
+                from fixed_hunonic import resolve_goal
+
+                workflow, arguments = resolve_goal(goal, fixed_workflow_hint(goal))
+                verified = store.verified_recipe(workflow)
+                source = "recipe" if verified else "python"
+                if verified:
+                    recipe_workflow, digest = workflow, store.recipe_hash(verified)
+            override = ""
+        elif not override:
             # Không có prompt đã chuẩn bị ⇒ chuẩn bị ngay tại đây. Chạy bằng câu trần thì agent
             # không có kiến thức nào và tự nghĩ ra cách làm: đo trên máy thật 29/10/2026, nó xoá số
             # điện thoại cũ rồi gõ `0999` vào ô tài khoản đã lưu và bấm Đăng nhập → "Tài khoản hoặc
             # mật khẩu không đúng!", trong khi KB ghi rõ phải chọn tài khoản từ danh sách đã lưu
             # (auth.switch_account) khi tester không nêu mật khẩu.
             override = prepare_prompt_for_run(goal, package=package, profile=req.profile)
+            # Workflow KB đã xác nhận cho prompt tự chuẩn bị ⇒ Planner dùng chế độ rút gọn.
+            trusted_ids = list(getattr(override, "trusted_ids", None) or [])
+            if req.profile == "pro" and trusted_ids and planner_slim_enabled():
+                source = "pro-slim"
         goal_sent = override or goal
 
         with self._lock:
             if self._proc and self._proc.poll() is None:
                 raise RuntimeError("Một task đang chạy. Hãy dừng hoặc đợi task hiện tại xong.")
             launcher = artemis_launcher()
-            if launcher is None:
+            if launcher is None and req.profile != "fixed":
                 raise RuntimeError(
                     f"Không tìm thấy HunonicTest tại {ARTEMIS_DIR}. Chạy `uv sync` trong repo "
                     "hoặc đặt biến ARTEMIS_DIR trỏ tới checkout ARTEMIS khác."
@@ -938,6 +1021,9 @@ class Runner:
                 test_name=test_name,
                 max_seconds=req.max_seconds,
                 log_path=str(log_path),
+                source=source,
+                recipe_workflow=recipe_workflow,
+                recipe_hash=digest,
             )
             self._current = task
             self._tasks.append(task)
@@ -952,7 +1038,7 @@ class Runner:
         )
 
         cmd = [
-            *launcher, "run", task.goal_sent,
+            *(launcher or []), "run", task.goal_sent,
             "--profile", task.profile, "--test-name", task.test_name,
         ]
         if task.package:
@@ -961,10 +1047,25 @@ class Runner:
             cmd.append("--disable-outputter")
         if task.serial:
             cmd += ["--device-serial", task.serial]
+        if task.profile == "fixed":
+            cmd = [
+                sys.executable, str(Path(__file__).with_name("fixed_hunonic.py")),
+                adb_path(), task.serial, workflow, *arguments,
+            ]
 
         env = dict(os.environ)
         env["PATH"] = f"{Path(adb_path()).parent}:{HOME / '.local' / 'bin'}:{env.get('PATH', '')}"
         env["PYTHONUNBUFFERED"] = "1"
+        if task.profile == "fixed":
+            env["ARTEMIS_FIXED_STEPS_DIR"] = str(LOG_DIR / f"{task.id}_steps")
+            if task.source == "recipe-draft":
+                env["ARTEMIS_RECIPE_DRAFT"] = "1"
+            else:
+                env.pop("ARTEMIS_RECIPE_DRAFT", None)
+        if trusted_ids:
+            env["ARTEMIS_KB_TRUSTED_IDS"] = ",".join(trusted_ids)
+        else:
+            env.pop("ARTEMIS_KB_TRUSTED_IDS", None)
         if task.serial:
             env["ADB_DEVICE_SERIAL"] = task.serial
         if override:
@@ -1105,8 +1206,8 @@ class Runner:
             with self._lock:
                 task.exit_code = rc
                 task.ended_at = time.time()
-                task.cost_vnd = snapshot["task_cost_vnd"]
-                task.requests = snapshot["requests"]
+                task.cost_vnd = 0 if task.profile == "fixed" else snapshot["task_cost_vnd"]
+                task.requests = 0 if task.profile == "fixed" else snapshot["requests"]
                 if task.status != "stopped":
                     task.status = "failed" if rc != 0 else "success"
                 self._proc = None
@@ -1129,7 +1230,7 @@ class Runner:
 
     def _cancel_on_daemon(self, task: Task | None) -> bool:
         """Cancel the daemon-side run so the phone is released immediately."""
-        if not task:
+        if not task or task.profile == "fixed":
             return False
         stopped = stop_daemon_task(session_id=task.session_id, device_id=task.serial)
         if stopped:
@@ -1276,6 +1377,23 @@ def _step_actions(item: dict) -> list[dict]:
 
 
 def _fetch_steps(task: Task) -> list[dict]:
+    if task.profile == "fixed":
+        path = LOG_DIR / f"{task.id}_steps" / "steps.jsonl"
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            return []
+        steps = []
+        for line in lines:
+            try:
+                step = json.loads(line)
+            except ValueError:
+                continue
+            for phase in ("before", "after"):
+                if step[phase]:
+                    step[phase] = f"/api/tasks/{task.id}/image/{step[phase]}"
+            steps.append(step)
+        return steps
     session_id = _resolve_session(task)
     if not session_id:
         return []
@@ -1520,6 +1638,7 @@ def _task_summary(task: Task) -> dict:
 
     stopped_match = re.search(r"⛔ Dừng task: (.+)", trace + "\n" + log_text)
     failed_match = re.search(r"(?:FlashRunner failed|Task failed):\s*(.+)", trace)
+    fixed_failure = re.search(r"\bFAIL: ([^\n]+)", log_text) if task.profile == "fixed" else None
 
     issues: list[str] = []
     if task.status == "stopped":
@@ -1527,6 +1646,10 @@ def _task_summary(task: Task) -> dict:
         reason = stopped_match.group(1).strip() if stopped_match else "Người dùng dừng task."
         issues.append(reason)
         conclusion = f"ĐÃ DỪNG – {reason}"
+    elif task.status == "success" and task.profile == "fixed":
+        fixed_pass = re.search(r"\bPASS: ([^\n]+)", log_text)
+        verdict = "pass" if fixed_pass else "unverified"
+        conclusion = f"ĐẠT – {fixed_pass.group(1)}" if fixed_pass else "CHƯA XÁC MINH – thiếu xác nhận từ kịch bản Test ID."
     elif task.status == "success" and not failed_match:
         # Agent tự báo hoàn thành. KHÔNG tin ngay: phải có tiêu chí được Checker
         # chấm thì mới gọi là ĐẠT, nếu không là CHƯA XÁC MINH.
@@ -1540,7 +1663,9 @@ def _task_summary(task: Task) -> dict:
     else:
         verdict = "fail"
         reason = ""
-        if failed_match:
+        if fixed_failure:
+            reason = fixed_failure.group(1).strip()
+        elif failed_match:
             reason = failed_match.group(1).strip()
         elif report.get("explanation"):
             reason = str(report["explanation"]).strip()
@@ -1581,12 +1706,26 @@ def _task_summary(task: Task) -> dict:
         "requests": task.requests,
         "final_image": final_image,
         "session_id": task.session_id,
+        "source": task.source or task.profile,
+        "source_label": SOURCE_LABELS.get(task.source or task.profile, task.source or task.profile),
+        "recipe_workflow": task.recipe_workflow,
     }
+
+
+SOURCE_LABELS = {
+    "recipe": "Recipe Test ID đã duyệt · 0 token",
+    "recipe-draft": "Chạy thử bản nháp recipe · 0 token",
+    "python": "Kịch bản Test ID Python · 0 token",
+    "fixed": "Kịch bản Test ID · 0 token",
+    "pro-slim": "Pro · Planner rút gọn theo workflow KB",
+    "pro": "Pro · Planner đầy đủ",
+    "flash": "Flash",
+}
 
 
 class RunRequest(BaseModel):
     goal: str = Field(min_length=5, max_length=4000)
-    profile: str = Field(default="flash", pattern="^(flash|pro)$")
+    profile: str = Field(default="flash", pattern="^(flash|pro|fixed)$")
     package: str = Field(default=DEFAULT_PACKAGE, max_length=200)
     serial: str = ""
     test_name: str = ""
@@ -1594,6 +1733,8 @@ class RunRequest(BaseModel):
     #: Prompt hoàn chỉnh tester đã xem và sửa trong tab Knowledge. Có thì dùng nó
     #: thay cho ``goal``, và báo ARTEMIS đừng ghép kiến thức lần nữa.
     prompt_override: str = Field(default="", max_length=12000)
+    #: Chỉ dùng cho nút "Chạy thử" bản nháp recipe: id workflow có bản nháp cần kiểm chứng.
+    recipe_draft: str = Field(default="", max_length=120, pattern=r"^$|^[a-z0-9][a-z0-9._-]*$")
 
 
 app = FastAPI(title="Mobile Test Console", docs_url=None, redoc_url=None)
@@ -1842,6 +1983,14 @@ def task_steps_export(task_id: str) -> Response:
 
     def fetch_image(image_name: str) -> bytes | None:
         if not image_name or not re.fullmatch(r"[A-Za-z0-9_.-]+", image_name):
+            return None
+        if task.profile == "fixed":
+            if re.fullmatch(r"\d+-(before|after)\.png", image_name):
+                try:
+                    return (LOG_DIR / f"{task.id}_steps" / image_name).read_bytes()
+                except OSError:
+                    pass
+            missing.append(image_name)
             return None
         # 1) Đọc thẳng từ đĩa: ảnh mọi session nằm trong ``traces/images``, nên gói tải được cả khi
         #    server ARTEMIS đã tắt (tester xem lại lần chạy cũ rồi mới tải).
@@ -2187,6 +2336,13 @@ def task_final_image(task_id: str) -> FileResponse:
 def task_image(task_id: str, image_name: str) -> Response:
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", image_name):
         raise HTTPException(400, "Tên ảnh không hợp lệ.")
+    task = runner.get_task(task_id)
+    if task and task.profile == "fixed":
+        if re.fullmatch(r"\d+-(before|after)\.png", image_name):
+            path = LOG_DIR / f"{task.id}_steps" / image_name
+            if path.is_file():
+                return FileResponse(path, media_type="image/png")
+        raise HTTPException(404, "Chưa có ảnh bước Test ID.")
     try:
         import urllib.request
 
@@ -2198,6 +2354,192 @@ def task_image(task_id: str, image_name: str) -> Response:
         raise HTTPException(404, f"Không tải được ảnh: {exc}") from exc
     return Response(content=content, media_type=content_type,
                     headers={"Cache-Control": "public, max-age=3600"})
+
+
+@edge_route("get", "/api/test-id/workflows")
+def test_id_workflows() -> dict:
+    from artemis.knowledge.hunonic_selectors import SELECTORS
+    from artemis.knowledge.service import get_service
+    from fixed_hunonic import (
+        DEVICE_ACTION_WORKFLOWS, DIRECT_WORKFLOWS, MENU_WORKFLOWS, TAB_WORKFLOWS,
+        TIMER_WORKFLOWS, WORKFLOW_PATTERNS,
+    )
+
+    service = get_service()
+    if not service.available:
+        raise HTTPException(503, "Knowledge Base chưa sẵn sàng.")
+    store = recipe_store()
+    items = []
+    for workflow in service.list_workflows("hunonic"):
+        python_ready = (
+            workflow.id in WORKFLOW_PATTERNS or workflow.id in TAB_WORKFLOWS
+            or workflow.id in MENU_WORKFLOWS or workflow.id in TIMER_WORKFLOWS
+            or workflow.id in DIRECT_WORKFLOWS
+            or workflow.id in DEVICE_ACTION_WORKFLOWS
+            or workflow.id == "scene.create_press"
+        )
+        recipe_status = store.recipe_status(workflow.id)
+        items.append({
+            "id": workflow.id,
+            "name": workflow.name,
+            "status": workflow.status,
+            "selectors": SELECTORS.get(workflow.id, "").split(", ") if workflow.id in SELECTORS else [],
+            "test_id_mapped": workflow.id in SELECTORS,
+            "recipe_status": recipe_status,
+            "executor": "recipe" if recipe_status == "verified" else ("python" if python_ready else ""),
+            "test_id_ready": (python_ready or recipe_status == "verified") and workflow.status != "deprecated",
+        })
+    return {
+        "total": len(items),
+        "mapped": sum(item["test_id_mapped"] for item in items),
+        "ready": sum(item["test_id_ready"] for item in items),
+        "recipes": {
+            status: sum(item["recipe_status"] == status for item in items)
+            for status in ("verified", "draft", "unsupported")
+        },
+        "workflows": items,
+    }
+
+
+def _hunonic_workflow(workflow_id: str):
+    from artemis.knowledge.service import get_service
+
+    service = get_service()
+    if not service.available:
+        raise HTTPException(503, "Knowledge Base chưa sẵn sàng.")
+    workflow = next((item for item in service.list_workflows("hunonic") if item.id == workflow_id), None)
+    if workflow is None:
+        raise HTTPException(404, f"KB không có workflow {workflow_id}.")
+    return workflow
+
+
+def _latest_draft_run(workflow_id: str) -> Task | None:
+    with runner._lock:
+        tasks = [t for t in runner._tasks if t.source == "recipe-draft" and t.recipe_workflow == workflow_id]
+    return tasks[-1] if tasks else None
+
+
+def _draft_run_passed(task: Task) -> bool:
+    return task.status == "success" and bool(re.search(r"\bPASS: ", _read_log(task)))
+
+
+def _valid_workflow_id(workflow_id: str) -> str:
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,119}", workflow_id or ""):
+        raise HTTPException(400, "id workflow không hợp lệ.")
+    return workflow_id
+
+
+@edge_route("get", "/api/test-id/recipes/{workflow_id}")
+def test_id_recipe(workflow_id: str) -> dict:
+    from artemis.knowledge.hunonic_selectors import SELECTORS
+
+    store = recipe_store()
+    workflow_id = _valid_workflow_id(workflow_id)
+    draft = store.draft_recipe(workflow_id)
+    last = _latest_draft_run(workflow_id)
+    last_run = None
+    if last and draft:
+        last_run = {
+            "task_id": last.id,
+            "status": last.status,
+            "passed": _draft_run_passed(last),
+            "same_content": last.recipe_hash == store.recipe_hash(draft),
+        }
+    return {
+        "workflow": workflow_id,
+        "status": store.recipe_status(workflow_id),
+        "contract": SELECTORS.get(workflow_id, ""),
+        "verified": store.verified_recipe(workflow_id),
+        "draft": draft,
+        "last_draft_run": last_run,
+    }
+
+
+@edge_route("post", "/api/test-id/recipes/{workflow_id}/generate")
+def test_id_recipe_generate(workflow_id: str) -> dict:
+    """Một lượt LLM (không ảnh) viết bản nháp recipe từ workflow KB + hợp đồng Test ID."""
+    if not SERVES_SHARED:
+        raise HTTPException(503, "Sinh recipe cần key LLM: chạy trên máy dev (CONSOLE_ROLE=all).")
+    from artemis.knowledge.hunonic_selectors import SELECTORS
+
+    try:
+        import testid_recipe_gen as generator
+    except ImportError:
+        from apps.test_console import testid_recipe_gen as generator
+
+    workflow_id = _valid_workflow_id(workflow_id)
+    store = recipe_store()
+    if store.verified_recipe(workflow_id):
+        raise HTTPException(409, "Workflow đã có recipe được duyệt; không sinh đè.")
+    workflow = _hunonic_workflow(workflow_id)
+    contract = SELECTORS.get(workflow_id, "")
+    if not contract:
+        raise HTTPException(400, "Workflow chưa có hợp đồng Test ID trong hunonic_selectors.py.")
+
+    def chat(messages, max_tokens, timeout):
+        return console_llm_chat_usage(messages, max_tokens=max_tokens, timeout=timeout, low_thinking=True)
+
+    try:
+        result = generator.generate_recipe(workflow, contract, chat)
+    except RuntimeError as exc:
+        raise HTTPException(502, f"Không sinh được recipe: {exc}") from exc
+    usage = result["usage"]
+    print(
+        f"🧾 Sinh recipe {workflow_id}: {result['attempts']} lượt LLM, "
+        f"{usage['prompt_tokens']} token vào / {usage['completion_tokens']} token ra, "
+        f"prompt {usage['prompt_chars']} ký tự, {usage['seconds']}s"
+    )
+    if result["ok"]:
+        store.save_draft(result["recipe"])
+    return {
+        "ok": result["ok"],
+        "status": result["recipe"]["status"] if result["ok"] else "invalid",
+        "recipe": store.draft_recipe(workflow_id) if result["ok"] else None,
+        "errors": result["errors"],
+        "attempts": result["attempts"],
+        "usage": usage,
+        "raw": result["raw"],
+    }
+
+
+class RecipeVerifyRequest(BaseModel):
+    serial: str = Field(min_length=1, max_length=120)
+    #: ``tên=giá trị; tên=giá trị`` cho các slot của recipe.
+    slots: str = Field(default="", max_length=1000)
+    max_seconds: int = Field(default=300, ge=60, le=3600)
+
+
+@edge_route("post", "/api/test-id/recipes/{workflow_id}/verify")
+def test_id_recipe_verify(workflow_id: str, req: RecipeVerifyRequest) -> dict:
+    """Chạy thử bản nháp trên máy thật (profile Test ID, 0 token)."""
+    workflow_id = _valid_workflow_id(workflow_id)
+    goal = workflow_id + ("; " + req.slots.strip() if req.slots.strip() else "")
+    try:
+        task = runner.start(RunRequest(
+            goal=goal, profile="fixed", package="com.iot.hunonic", serial=req.serial,
+            test_name=f"recipe_{workflow_id}", max_seconds=req.max_seconds, recipe_draft=workflow_id,
+        ))
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return {"ok": True, "task": asdict(task)}
+
+
+@edge_route("post", "/api/test-id/recipes/{workflow_id}/approve")
+def test_id_recipe_approve(workflow_id: str) -> dict:
+    """Duyệt bản nháp — chỉ khi lần chạy thử gần nhất ĐẠT với đúng nội dung này."""
+    workflow_id = _valid_workflow_id(workflow_id)
+    store = recipe_store()
+    last = _latest_draft_run(workflow_id)
+    if last is None or last.status == "running":
+        raise HTTPException(409, "Chưa có lần chạy thử nào đã kết thúc cho bản nháp này.")
+    try:
+        store.record_verification(
+            workflow_id, task_id=last.id, passed=_draft_run_passed(last), digest=last.recipe_hash
+        )
+        approved = store.approve(workflow_id)
+    except store.RecipeError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return {"ok": True, "recipe": approved}
 
 
 @edge_route("post", "/api/run")
@@ -2347,7 +2689,17 @@ def resolve_model_name(value: str) -> str:
 
 
 def console_llm_chat(messages: list[dict], *, max_tokens: int, timeout: float) -> str:
+    """Một lượt chat qua AI proxy; chỉ trả nội dung (xem :func:`console_llm_chat_usage`)."""
+    return console_llm_chat_usage(messages, max_tokens=max_tokens, timeout=timeout)[0]
+
+
+def console_llm_chat_usage(
+    messages: list[dict], *, max_tokens: int, timeout: float, low_thinking: bool = False
+) -> tuple[str, dict]:
     """Một lượt chat qua **AI proxy hiện có** — đúng upstream mà ``/llm/v1`` phục vụ.
+
+    Trả ``(nội dung, usage)``. ``low_thinking`` xin upstream Google suy nghĩ ở mức thấp
+    (``reasoning_effort=low`` của endpoint tương thích OpenAI); upstream khác bỏ qua.
 
     Không tạo client LLM thứ hai: console này vốn là proxy (nó giữ key thật và
     chuyển tiếp ``/llm/v1/chat/completions``), nên bước chuẩn bị dùng chính
@@ -2375,6 +2727,8 @@ def console_llm_chat(messages: list[dict], *, max_tokens: int, timeout: float) -
         "temperature": 0,
         "stream": False,
     }
+    if low_thinking and not local and upstream_is_google():
+        body["reasoning_effort"] = "low"
     headers = {"Content-Type": "application/json"}
     if key:
         headers["Authorization"] = f"Bearer {key}"
@@ -2399,7 +2753,7 @@ def console_llm_chat(messages: list[dict], *, max_tokens: int, timeout: float) -
         print(f"⚠ Không ghi được chi phí chuẩn bị prompt: {exc}")
     if isinstance(content, list):  # một số gateway trả content dạng mảng part
         content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
-    return content if isinstance(content, str) else ""
+    return (content if isinstance(content, str) else ""), dict(usage) if isinstance(usage, dict) else {}
 
 
 def prepare_prompt_for_run(goal: str, *, package: str, profile: str) -> str:
@@ -2443,7 +2797,30 @@ def prepare_prompt_for_run(goal: str, *, package: str, profile: str) -> str:
         return ""
     if outcome.status != STATUS_LLM:
         print(f"⚠ Prompt tự chuẩn bị ở mức {outcome.status}: {outcome.fallback_reason or ''}")
-    return outcome.enhanced_prompt or ""
+    if not outcome.enhanced_prompt:
+        return ""
+    trusted = [
+        row["workflow_id"] for row in outcome.matched_workflows
+        if row.get("trusted") and row.get("role") == "primary"
+    ]
+    return PreparedPrompt(outcome.enhanced_prompt, trusted)
+
+
+class PreparedPrompt(str):
+    """Prompt đã chuẩn bị, kèm workflow KB chính đã xác nhận (để Planner chọn chế độ rút gọn).
+
+    Là ``str`` để mọi chỗ đang dùng prompt (và các test giả lập trả chuỗi) không phải đổi.
+    """
+
+    def __new__(cls, text: str, trusted_ids: list[str] | None = None):
+        value = super().__new__(cls, text)
+        value.trusted_ids = list(trusted_ids or [])
+        return value
+
+
+def planner_slim_enabled() -> bool:
+    """Planner rút gọn cho workflow KB đã xác nhận — mặc định bật, tắt bằng ARTEMIS_PLANNER_SLIM=0."""
+    return (os.getenv("ARTEMIS_PLANNER_SLIM") or "1").strip().lower() not in {"0", "false", "no", "off"}
 
 
 

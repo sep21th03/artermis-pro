@@ -1,0 +1,11 @@
+{
+  "workflow": "navigation.open_menu",
+  "version": 1,
+  "status": "verified",
+  "source": "ported",
+  "description": "Chọn tab Menu và xác minh tab đang được chọn.",
+  "slots": {},
+  "steps": [
+    {"op": "select_tab", "id": "home-menu-tab"}
+  ]
+}

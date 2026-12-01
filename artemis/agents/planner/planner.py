@@ -14,6 +14,7 @@
 
 import base64
 import json
+import os
 from pathlib import Path
 
 from jinja2 import Template
@@ -109,14 +110,39 @@ def build_planner_system_blocks(
     mounts only when a knowledge block was actually injected, so a run without a
     knowledge base produces a byte-identical planner prompt.
     """
-    blocks = list(prompts_data["modes"][mode]["system"])
+    mode_config = prompts_data["modes"][mode]
+    blocks = list(mode_config["system"])
     if include_checks:
-        extra = "check_generation" if mode == "initial_plan" else "check_audit"
+        extra = "check_audit" if mode == "validator" else "check_generation"
         if extra in prompts_data.get("blocks", {}):
             blocks.append(extra)
-    if include_knowledge and "knowledge_guidance" in prompts_data.get("blocks", {}):
+    # ``knowledge_inline`` modes already carry the knowledge rules in their own
+    # guidance block, so the long generic block would only repeat them.
+    if (
+        include_knowledge
+        and not mode_config.get("knowledge_inline")
+        and "knowledge_guidance" in prompts_data.get("blocks", {})
+    ):
         blocks.append("knowledge_guidance")
     return blocks
+
+
+#: Env switch for the slim planner. Default on; ``0``/``false``/``no``/``off`` turns it off.
+PLANNER_SLIM_ENV = "ARTEMIS_PLANNER_SLIM"
+
+
+def select_planner_mode(ctx: object) -> str:
+    """``known_workflow`` when the Knowledge Base confirmed the workflow for this run.
+
+    The generic ``initial_plan`` prompt (~16-20k chars) teaches open-ended
+    exploration: intent expansion, search funnels, pre-mortems. For a function
+    the KB already documents, that reasoning is pure cost, so a confirmed
+    (``trusted``) workflow selects the slim mode. Without a confirmed workflow
+    the planner prompt stays exactly what it was.
+    """
+    if (os.getenv(PLANNER_SLIM_ENV) or "1").strip().lower() in {"0", "false", "no", "off"}:
+        return "initial_plan"
+    return "known_workflow" if context_meta(ctx).get("trusted_ids") else "initial_plan"
 
 
 def render_planner_human(template: str, initial_goal: str, knowledge_context: str = "") -> str:
@@ -230,6 +256,15 @@ class PlannerNode:
         self.ctx = ctx
         self.tools = tools or []
 
+    def _saved_plan_is_valid(self) -> bool:
+        if not self.ctx.data_engine:
+            return False
+        path = get_note_file_path(self.ctx.data_engine.base_dir, "task_plan")
+        try:
+            return path.exists() and validate_plan_format(path.read_text(encoding="utf-8"))[0]
+        except Exception:  # noqa: BLE001 - the normal post-loop validation reports it
+            return False
+
     @agent_lifecycle_logging("Planner", logger)
     @trace(type="agent", name="planner")
     async def __call__(self, state: State):
@@ -238,8 +273,15 @@ class PlannerNode:
         with open(prompts_path, encoding="utf-8") as f:
             prompts_data = json.load(f)
 
-        mode = "initial_plan"
+        mode = select_planner_mode(self.ctx)
+        if mode not in prompts_data["modes"]:
+            mode = "initial_plan"
         mode_config = prompts_data["modes"][mode]
+        if mode != "initial_plan":
+            logger.info(
+                f"Planner chế độ {mode}: workflow KB đã xác nhận "
+                f"{context_meta(self.ctx).get('trusted_ids')}"
+            )
 
         midway, final = _check_gates(self.ctx)
         include_checks = midway or final
@@ -353,6 +395,7 @@ class PlannerNode:
 
         for validation_attempt in range(max_validation_attempts):
             tool_called = False
+            plan_written = False
 
             for _ in range(max_iterations):
                 response = await with_fallback(
@@ -382,6 +425,8 @@ class PlannerNode:
                         "update_note",
                     ]:
                         tool_called = True
+                        if (tc.get("args") or {}).get("key") == "task_plan":
+                            plan_written = True
                     if tool_to_run:
                         args = dict(tc["args"])
                         with TraceSpan(name=tool_name, ctx=self.ctx) as span:
@@ -426,6 +471,13 @@ class PlannerNode:
                                 status="error",
                             )
                         )
+
+                # Known workflow: the plan is the only deliverable, so a valid
+                # ``task_plan`` ends the turn. Asking the model again would only
+                # buy an empty "done" reply at the cost of a full prompt.
+                if mode == "known_workflow" and plan_written and self._saved_plan_is_valid():
+                    logger.info("Planner (known_workflow): plan hợp lệ, kết thúc không cần lượt LLM xác nhận.")
+                    break
 
             # Post-execution validation
             plan_exists = False

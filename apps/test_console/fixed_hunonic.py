@@ -1,0 +1,759 @@
+"""Deterministic Hunonic regression flow, launched by the Artemis console."""
+
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+import unicodedata
+import xml.etree.ElementTree as ET
+
+
+PACKAGE = "com.iot.hunonic"
+
+TAB_WORKFLOWS = {
+    "navigation.open_home": "home-tab",
+    "navigation.open_rooms": "rooms-tab",
+    "navigation.open_collections": "scenes-tab",
+    "navigation.open_menu": "home-menu-tab",
+}
+
+MENU_WORKFLOWS = {
+    "navigation.open_house_management": ("menu-manage-houses", "house-management-header"),
+    "navigation.open_device_share_manager": ("menu-manage-shared-devices", "shared-devices-header"),
+    "navigation.open_notifications": ("menu-notifications", "notifications-header"),
+    "notification.view_center": ("menu-notifications", "notifications-header"),
+    "device.manage_shares": ("menu-manage-shared-devices", "shared-devices-header"),
+}
+
+DIRECT_WORKFLOWS = {
+    "device.view_all": ("rooms-tab", "rooms-all-devices", None),
+    "navigation.open_all_devices": ("rooms-tab", "rooms-all-devices", None),
+    # Starts from the device-detail precondition stated by the KB workflow.
+    "navigation.open_device_timers": (None, "device-timers", "alarm-add"),
+}
+
+WORKFLOW_PATTERNS = {
+    "home.switch_house": r"đăng nhập tài khoản\s+(\S+)\s+chuyển sang nhà\s+(.+)",
+    "device.toggle_power": r"(bật|tắt)\s+(?:công tắc\s+|thiết bị\s+)?(.+)",
+}
+
+
+def _ascii_scene_name(target, action):
+    value = unicodedata.normalize("NFKD", f"Test {target} {action}")
+    value = "".join(char for char in value if not unicodedata.combining(char))
+    value = re.sub(r"[^A-Za-z0-9 _-]+", " ", value)
+    value = " ".join(value.split()).strip()[:35]
+    return f"{value} {time.strftime('%H%M')}"[:40]
+
+
+def _scene_press_arguments(goal):
+    """Extract slots after KB has selected scene.create_press.
+
+    This intentionally does not prescribe a sentence template.  The tester can
+    place the action and device anywhere in the request; only the workflow's
+    required fields (target device and on/off state) are extracted.
+    """
+    action_matches = re.findall(r"(?<!\w)(bật|tắt)(?!\w)", goal, re.IGNORECASE)
+    device_match = re.search(
+        r"(?P<target>(?:công\s*tắc|thiết\s*bị)\s+.+?)(?=\s+(?:bật|tắt)(?:\W|$)|[;,\n.]|$)",
+        goal, re.IGNORECASE,
+    )
+    if not action_matches or not device_match:
+        raise RuntimeError("KB nhận ra tạo ngữ cảnh, nhưng còn thiếu tên thiết bị hoặc trạng thái bật/tắt.")
+    target = " ".join(device_match.group("target").split()).strip()
+    action = action_matches[-1].casefold()
+    explicit_name = re.search(r"(?:tên|tên là|đặt tên)\s*[:=]?\s*[\"']([^\"']+)[\"']", goal, re.IGNORECASE)
+    name = explicit_name.group(1).strip() if explicit_name else _ascii_scene_name(target, action)
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _-]{0,39}", name):
+        raise RuntimeError("Tên ngữ cảnh cần tối đa 40 ký tự ASCII.")
+    return name, action, target
+
+
+def recipes():
+    """Module recipe — nạp được cả khi chạy script lẫn khi import theo package."""
+    try:
+        import testid_recipe
+    except ImportError:
+        from apps.test_console import testid_recipe
+    return testid_recipe
+
+
+def resolve_goal(goal, workflow_hint=""):
+    workflow = goal.strip().casefold()
+    # Recipe đã duyệt thắng flow Python: workflow id gõ trực tiếp (có thể kèm
+    # "; tên=giá trị") hoặc workflow KB đã chọn qua kênh lexical.
+    store = recipes()
+    head = goal.strip().partition(";")[0].strip().casefold()
+    for candidate in dict.fromkeys((head, workflow_hint)):
+        recipe = store.verified_recipe(candidate) if candidate else None
+        if recipe:
+            return candidate, store.slot_arguments(store.extract_slots(recipe, goal))
+    if workflow in TAB_WORKFLOWS or workflow in MENU_WORKFLOWS or workflow in DIRECT_WORKFLOWS:
+        return workflow, ()
+    if workflow_hint in TAB_WORKFLOWS or workflow_hint in MENU_WORKFLOWS or workflow_hint in DIRECT_WORKFLOWS:
+        return workflow_hint, ()
+    if workflow_hint == "scene.create_press":
+        return workflow_hint, _scene_press_arguments(goal)
+    if workflow.startswith("tạo ngữ cảnh chạy khi ấn"):
+        match = re.fullmatch(
+            r"tạo ngữ cảnh chạy khi ấn\s+([^;]+);\s*hành động=(bật|tắt)\s+([^;]+)",
+            goal.strip(), re.IGNORECASE,
+        )
+        if not match:
+            raise RuntimeError("Dùng: tạo ngữ cảnh chạy khi ấn <tên>; hành động=bật <tên thiết bị>.")
+        name, action, target = (part.strip() for part in match.groups())
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _-]{0,39}", name):
+            raise RuntimeError("Tên ngữ cảnh Test ID hiện hỗ trợ tối đa 40 ký tự ASCII.")
+        return "scene.create_press", (name, action.casefold(), target)
+    if match := re.fullmatch(
+        r"bật\s*(?:[/–-]\s*|rồi\s+|và\s+|\s+)tắt\s+(.+?)\s+(\d+)\s+lần",
+        goal.strip(), re.IGNORECASE,
+    ):
+        name, count = match.groups()
+        if len(count) > 2 or not 1 <= int(count) <= 10:
+            raise RuntimeError("Số chu kỳ bật rồi tắt phải từ 1 đến 10.")
+        return "device.toggle_power", ("chu kỳ", name, count)
+    if match := re.fullmatch(
+        r"vào màn chi tiết của thiết bị\s+(.+?)\s+tạo\s+(?:(?:1|một)\s+)?hẹn giờ"
+        r"(?:\s+lưu\s+(?:trên\s+)?(server|thiết bị))?"
+        r"(?:\s+(?:hành động\s+)?(bật|tắt)(?: công tắc)?)?",
+        goal.strip(), re.IGNORECASE,
+    ):
+        name, storage, action = match.groups()
+        return "timer.create_device_timer", (name, "", "", (action or "").casefold(), (storage or "").casefold())
+    if match := re.fullmatch(r"(tạo|sửa|xóa|xoá)\s+hẹn giờ\s+(?:cho\s+)?(.+)", goal.strip(), re.IGNORECASE):
+        operation, fields = match.groups()
+        workflow = {
+            "tạo": "timer.create_device_timer", "sửa": "timer.edit_device_timer",
+            "xóa": "timer.delete_device_timer", "xoá": "timer.delete_device_timer",
+        }[operation.casefold()]
+        return workflow, parse_timer_fields(workflow, fields)
+    for workflow, pattern in WORKFLOW_PATTERNS.items():
+        if match := re.fullmatch(pattern, goal.strip(), re.IGNORECASE):
+            return workflow, tuple(value.strip() for value in match.groups())
+    # Device-action KB entries are source rules used inside a scene editor.
+    # An explicit workflow id avoids guessing a device family from its name.
+    head, separator, tail = goal.strip().partition(";")
+    workflow = head.casefold()
+    if separator and workflow in DEVICE_ACTION_WORKFLOWS:
+        values = {}
+        for field in tail.split(";"):
+            key, equal, value = field.partition("=")
+            key, value = key.strip().casefold(), value.strip()
+            if not equal or key not in {"thiết bị", "lua chon", "lựa chọn"} or not value:
+                raise RuntimeError(
+                    "Dùng: <device_action.workflow>; thiết bị=<tên>; lựa chọn=<số option>."
+                )
+            values["lựa chọn" if key in {"lua chon", "lựa chọn"} else key] = value
+        if set(values) != {"thiết bị", "lựa chọn"} or not values["lựa chọn"].isdecimal():
+            raise RuntimeError("Cần tên thiết bị và số lựa chọn từ 0.")
+        option = int(values["lựa chọn"])
+        if option > 20:
+            raise RuntimeError("Số lựa chọn không hợp lệ.")
+        return workflow, (values["thiết bị"], str(option))
+    raise RuntimeError("KB chưa có bộ thực thi Test ID cho yêu cầu này.")
+
+
+TIMER_WORKFLOWS = {
+    "timer.create_device_timer",
+    "timer.edit_device_timer",
+    "timer.delete_device_timer",
+}
+
+DEVICE_ACTION_WORKFLOWS = {
+    "device_action.selector", "device_action.switch", "device_action.sdoor",
+    "device_action.bottomsheet.sdoor", "device_action.neo_r6", "device_action.bottomsheet.neo_r6",
+    "device_action.gate", "device_action.gate_hun", "device_action.blind", "device_action.fan",
+    "device_action.smart_lock", "device_action.ocs_wifi", "device_action.rf_remote",
+    "device_action.rf_button_collection", "device_action.rf_event", "device_action.ir_rf_child",
+    "device_action.buoy_thief_shock", "device_action.doorbell_hsrf", "device_action.camera",
+    "device_action.driver_led_dali", "device_action.io_gateway", "device_action.led_ht",
+    "device_action.stair_led", "device_action.meter_atm", "device_action.motion_rada_sensor",
+    "device_action.ths_sensor",
+}
+
+
+def parse_timer_fields(workflow, text):
+    name, *fields = (segment.strip() for segment in text.split(";"))
+    if not name:
+        raise RuntimeError("Cần tên chính xác của thiết bị.")
+    values = {}
+    for field in fields:
+        key, separator, value = field.partition("=")
+        key, value = key.strip().casefold(), value.strip().casefold()
+        if not separator or key not in {"lịch", "giờ", "hành động", "nơi lưu"} or not value or key in values:
+            raise RuntimeError("Dùng tên thiết bị; lịch=HH:mm; giờ=HH:mm; hành động=bật/tắt; nơi lưu=server/thiết bị.")
+        values[key] = value
+    for key in ("lịch", "giờ"):
+        if key in values and not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", values[key]):
+            raise RuntimeError(f"Trường {key} phải có dạng HH:mm.")
+    if values.get("hành động", "") not in {"", "bật", "tắt"} or values.get("nơi lưu", "") not in {"", "server", "thiết bị"}:
+        raise RuntimeError("Hành động là bật/tắt. Nơi lưu là server/thiết bị.")
+    if ("lịch" in values) != (workflow != "timer.create_device_timer"):
+        raise RuntimeError("Sửa hoặc xóa cần lịch=HH:mm để chọn lịch hiện có.")
+    changes = set(values) - {"lịch"}
+    if workflow == "timer.delete_device_timer" and changes:
+        raise RuntimeError("Xóa lịch chỉ nhận tên thiết bị và lịch=HH:mm.")
+    if workflow == "timer.edit_device_timer" and not changes:
+        raise RuntimeError("Cần ít nhất một trường để sửa.")
+    return name, *(values.get(key, "") for key in ("lịch", "giờ", "hành động", "nơi lưu"))
+
+
+def select_tab(device, test_id):
+    match = identified(test_id)
+    node = device.wait("tab được yêu cầu", match)
+    if node.get("selected") != "true":
+        if node.get("enabled") != "true" or node.get("clickable") != "true":
+            raise RuntimeError("Tab hiện không thao tác được.")
+        device.tap(node)
+        device.wait("tab được chọn", lambda candidate: match(candidate) and candidate.get("selected") == "true")
+
+
+def open_tab(device, test_id):
+    select_tab(device, test_id)
+    print(f"PASS: đã xác minh tab {test_id} được chọn.")
+
+
+def open_menu_screen(device, menu_id, header_id):
+    header = identified(header_id)
+    if not any(map(header, device.nodes())):
+        select_tab(device, "home-menu-tab")
+        item = device.scroll_to("mục cần mở trong Menu", identified(menu_id))
+        if item.get("enabled") != "true" or item.get("clickable") != "true":
+            raise RuntimeError("Mục Menu hiện không thao tác được.")
+        device.tap(item)
+        device.wait("tiêu đề màn hình đích", header)
+    print(f"PASS: đã xác minh màn hình {header_id}.")
+
+
+def open_direct_screen(device, tab_id, trigger_id, destination_id):
+    if tab_id:
+        select_tab(device, tab_id)
+    trigger = device.scroll_to("điểm mở màn hình", identified(trigger_id))
+    if trigger.get("enabled") != "true" or trigger.get("clickable") != "true":
+        raise RuntimeError("Điểm mở màn hình hiện không thao tác được.")
+    device.tap(trigger)
+    if destination_id:
+        device.wait("màn hình đích", identified(destination_id))
+    print(f"PASS: đã mở và xác minh {destination_id or trigger_id}.")
+
+
+class Device:
+    def __init__(self, adb, serial):
+        self.command = [adb, "-s", serial]
+        directory = os.getenv("ARTEMIS_FIXED_STEPS_DIR")
+        self.steps_dir = Path(directory) if directory else None
+        self.step_number = 0
+        if self.steps_dir:
+            self.steps_dir.mkdir(parents=True, exist_ok=True)
+
+    def run(self, *args):
+        if args[:2] == ("shell", "input") and self.steps_dir:
+            return self.record_input(args)
+        return subprocess.check_output(self.command + list(args), timeout=12, text=True)
+
+    def record_input(self, args):
+        self.step_number += 1
+        number = self.step_number
+        labels = {"tap": "Chạm", "swipe": "Vuốt hoặc nhấn giữ", "text": "Nhập dữ liệu", "keyevent": "Phím Android"}
+
+        def capture(phase):
+            name = f"{number}-{phase}.png"
+            try:
+                data = subprocess.check_output(self.command + ["exec-out", "screencap", "-p"], timeout=4)
+                if data.startswith(b"\x89PNG\r\n\x1a\n"):
+                    (self.steps_dir / name).write_bytes(data)
+                    return name
+            except (subprocess.SubprocessError, OSError):
+                pass
+            return ""
+
+        before = capture("before")
+        result = "success"
+        try:
+            return subprocess.check_output(self.command + list(args), timeout=12, text=True)
+        except (subprocess.SubprocessError, OSError):
+            result = "failed"
+            raise
+        finally:
+            time.sleep(0.25)
+            after = capture("after")
+            step = {"number": number, "action": args[2], "label": labels.get(args[2], args[2]),
+                    "before": before, "after": after, "result": result, "tokens": 0}
+            try:
+                with (self.steps_dir / "steps.jsonl").open("a", encoding="utf-8") as stream:
+                    stream.write(json.dumps(step, ensure_ascii=False) + "\n")
+            except OSError:
+                print("Không lưu được ảnh bước Test ID.", file=sys.stderr)
+
+    def tree(self):
+        path = "/data/local/tmp/artemis-fixed-ui.xml"
+        for attempt in range(3):
+            try:
+                self.run("shell", "uiautomator", "dump", path)
+                return ET.fromstring(self.run("exec-out", "cat", path))
+            except (subprocess.SubprocessError, ET.ParseError) as error:
+                if attempt == 2:
+                    raise RuntimeError("Không đọc được cây UI Android sau 3 lần thử.") from error
+                time.sleep(0.4)
+
+    def nodes(self):
+        return [
+            node.attrib for node in self.tree().iter("node")
+            if node.get("package") == PACKAGE
+        ]
+
+    def wait(self, description, selector, attempts=4):
+        for _ in range(attempts):
+            match = next(filter(selector, self.nodes()), None)
+            if match:
+                return match
+        raise RuntimeError(f"Không tìm thấy {description}")
+
+    def tap(self, node):
+        left, top, right, bottom = map(int, re.findall(r"\d+", node["bounds"]))
+        self.run("shell", "input", "tap", str((left + right) // 2), str((top + bottom) // 2))
+
+    def hold(self, node):
+        left, top, right, bottom = map(int, re.findall(r"\d+", node["bounds"]))
+        x, y = str((left + right) // 2), str((top + bottom) // 2)
+        self.run("shell", "input", "swipe", x, y, x, y, "2100")
+
+    def fill_time(self, node, value):
+        self.tap(node)
+        self.run("shell", "input", "keyevent", "123", *["67"] * len(node.get("text", "")))
+        self.run("shell", "input", "text", value)
+
+    def scroll_to(self, description, selector):
+        width, height = map(int, re.search(r"(\d+)x(\d+)", self.run("shell", "wm", "size").splitlines()[-1]).groups())
+        x = str(width // 2)
+        for attempt in range(6):
+            match = next(filter(selector, self.nodes()), None)
+            if match:
+                return match
+            if attempt < 5:
+                self.run("shell", "input", "swipe", x, str(height * 4 // 5), x, str(height // 3), "350")
+        raise RuntimeError(f"Không tìm thấy {description} sau khi cuộn")
+
+
+def identified(test_id):
+    return lambda node: node.get("resource-id", "").rsplit("/", 1)[-1] == test_id
+
+
+def labeled(label):
+    return lambda node: node.get("text", "").strip() == label
+
+
+def run_flow(device, account, house):
+    device.run("shell", "am", "start", "-n", f"{PACKAGE}/.MainActivity")
+    login = identified("auth-saved-accounts")
+    menu = identified("home-menu-tab")
+    home = identified("home-tab")
+    def confirm_logout(node):
+        return identified("auth-logout-dialog-confirm")(node) or (
+            node.get("content-desc", "").strip() == "Đăng xuất" and not identified("menu-logout")(node)
+        )
+
+    def confirm_mesh():
+        nodes = device.nodes()
+        if any(f'Nhà "{house}"' in node.get("text", "") for node in nodes):
+            button = next(filter(labeled("Xác nhận"), nodes), None)
+            if button:
+                device.tap(button)
+
+    confirm_mesh()
+    entry = device.wait("màn Home, đăng nhập hoặc xác nhận đăng xuất",
+                        lambda node: confirm_logout(node) or menu(node) or login(node))
+    if confirm_logout(entry):
+        device.tap(entry)
+        entry = device.wait("màn đăng nhập sau đăng xuất", login)
+    if menu(entry):
+        device.tap(entry)
+        if any(map(labeled(account), device.nodes())):
+            print("Đã xác minh phiên đăng nhập sẵn.")
+        else:
+            device.tap(device.scroll_to("nút đăng xuất", identified("menu-logout")))
+            device.tap(device.wait("xác nhận đăng xuất", confirm_logout))
+            entry = device.wait("màn đăng nhập sau đăng xuất", login)
+
+    if login(entry):
+        device.tap(entry)
+        device.tap(device.wait("tài khoản đã lưu", labeled(account)))
+        device.tap(device.wait("nút đăng nhập", identified("auth-login-submit")))
+        for _ in range(3):
+            confirm_mesh()
+            if any(map(menu, device.nodes())):
+                break
+        device.tap(device.wait("tab Menu sau đăng nhập", menu))
+        device.wait("tài khoản vừa đăng nhập", labeled(account))
+        print("Đã đăng nhập và xác minh tài khoản.")
+
+    device.tap(device.wait("Quản lý nhà", identified("menu-manage-houses")))
+    device.wait("danh sách nhà", labeled("Danh sách"))
+    device.tap(device.scroll_to("nhà được yêu cầu", labeled(house)))
+
+    device.run("shell", "input", "keyevent", "4")
+    device.wait("tab Menu sau khi chọn nhà", menu)
+    # The home tab is the first sibling tab in the Hunonic navigator.
+    nodes = device.nodes()
+    home_node = next(filter(home, nodes), None)
+    if home_node:
+        device.tap(home_node)
+    else:
+        menu_node = next(filter(menu, nodes))
+        left, top, right, bottom = map(int, re.findall(r"\d+", menu_node["bounds"]))
+        device.run("shell", "input", "tap", str((right - left) // 2), str((top + bottom) // 2))
+    device.wait("tên nhà được yêu cầu trên Home", labeled(house))
+
+
+def switch_card(tree, name, card_id=None):
+    matches = []
+    for node in tree.iter("node"):
+        resource = node.get("resource-id", "").rsplit("/", 1)[-1]
+        if node.get("package") != PACKAGE or not resource.startswith("device-card-"):
+            continue
+        if card_id is not None and resource != card_id:
+            continue
+        labels = {child.get("text", "").strip().casefold() for child in node.iter("node")}
+        if name.casefold() not in labels:
+            continue
+        if labels & {"mất kết nối", "offline"}:
+            state = "offline"
+        else:
+            states = labels & {"đang bật", "đang tắt"}
+            state = states.pop() if len(states) == 1 else "unknown"
+        matches.append((node.attrib, resource, state))
+    if len(matches) > 1:
+        raise RuntimeError("Trùng tên thiết bị trên màn hình. Mở đúng phòng trước khi chạy.")
+    return matches[0] if matches else None
+
+
+def toggle_power(device, action, name):
+    set_switch_power(device, action, name)
+    print(f"PASS: đã xác minh {name} đang {action.casefold()}.")
+
+
+def set_switch_power(device, action, name, card_id=None):
+    if re.search(r"\b(?:sau đó|rồi|và tắt|và bật)\b", name, re.IGNORECASE):
+        raise RuntimeError("Mỗi lượt cần một thiết bị và một trạng thái đích.")
+    wanted = f"đang {action.casefold()}"
+    tree = device.tree()
+    match = switch_card(tree, name, card_id)
+    if not match and card_id is None:
+        alias = re.fullmatch(r"công tắc\s+(\S+)", name, re.IGNORECASE)
+        if alias and not alias.group(1).isdecimal():
+            match = switch_card(tree, alias.group(1))
+            if match:
+                name = alias.group(1)
+    if not match:
+        raise RuntimeError("Không tìm thấy thẻ có Test ID và đúng tên. Hãy mở danh sách chứa thiết bị và kiểm tra bản APK.")
+    node, card_id, state = match
+    if state == "offline":
+        raise RuntimeError("OFFLINE: thiết bị mất kết nối.")
+    if state == wanted:
+        return name, card_id
+    if state == "unknown" or node.get("enabled") != "true" or node.get("clickable") != "true":
+        raise RuntimeError("Không xác định được trạng thái hoặc thẻ hiện không thao tác được.")
+    device.tap(node)
+    for _ in range(4):
+        updated = switch_card(device.tree(), name, card_id)
+        if updated and updated[2] == "offline":
+            raise RuntimeError("OFFLINE: thiết bị mất kết nối sau thao tác.")
+        if updated and updated[2] == wanted:
+            return name, card_id
+    raise RuntimeError("Không xác minh được trạng thái sau thao tác.")
+
+
+def cycle_power(device, name, count):
+    card_id = None
+    for index in range(1, int(count) + 1):
+        name, card_id = set_switch_power(device, "bật", name, card_id)
+        set_switch_power(device, "tắt", name, card_id)
+        print(f"Đã xác minh chu kỳ {index}/{count}: {name} bật rồi tắt.")
+    print(f"PASS: {name} hoàn thành {count} chu kỳ, trạng thái cuối đang tắt.")
+
+
+def run_device_action(device, workflow, target, option):
+    """Select one device action without vision/LLM.
+
+    These KB workflows describe branches of the shared SelectDevice screen,
+    therefore the caller must already have opened that screen.  We match the
+    dynamic record id and its visible name, then select the stable sheet index.
+    """
+    rows = []
+    for row in device.tree().iter("node"):
+        resource = row.get("resource-id", "").rsplit("/", 1)[-1]
+        if row.get("package") != PACKAGE or not resource.startswith("device-picker-item-"):
+            continue
+        labels = {child.get("text", "").strip().casefold() for child in row.iter("node")}
+        if target.casefold() in labels:
+            rows.append(row.attrib)
+    if len(rows) != 1:
+        raise RuntimeError("Cần đúng một item có Test ID và đúng tên trên màn Chọn thiết bị.")
+    device.tap(rows[0])
+
+    index = int(option)
+    candidates = [
+        f"bottom-sheet-option-{index}",
+        f"action-sheet-option-{index}",
+    ]
+    nodes = device.nodes()
+    selected = next((node for test_id in candidates for node in nodes if identified(test_id)(node)), None)
+    if selected is not None:
+        if selected.get("enabled") != "true" or selected.get("clickable") != "true":
+            raise RuntimeError("Option hành động hiện không thao tác được.")
+        device.tap(selected)
+    elif index:
+        raise RuntimeError("Thiết bị không mở sheet nhưng lựa chọn yêu cầu khác 0.")
+
+    # Some families commit immediately; others retain the shared picker.
+    done = next(filter(identified("device-picker-done"), device.nodes()), None)
+    if done and done.get("enabled") == "true" and done.get("clickable") == "true":
+        device.tap(done)
+    print(f"PASS: {workflow} đã chọn đúng bản ghi {target}, option {index}.")
+
+
+def alarm_rows(device):
+    rows = {}
+    for row in device.tree().iter("node"):
+        resource = row.get("resource-id", "").rsplit("/", 1)[-1]
+        if row.get("package") != PACKAGE or not resource.startswith("alarm-row-"):
+            continue
+        labels = [child.get("text", "").strip() for child in row.iter("node")]
+        labels.extend(
+            child_id for child in row.iter("node")
+            if (child_id := child.get("resource-id", "").rsplit("/", 1)[-1]).startswith("alarm-icon-storage-")
+        )
+        rows[resource] = (row.attrib, labels)
+    return rows
+
+
+def run_press_scene(device, name, action, target):
+    def press(test_id):
+        device.tap(device.wait(test_id, identified(test_id)))
+
+    def matching_rows(prefix, label):
+        return [
+            row.attrib for row in device.tree().iter("node")
+            if row.get("package") == PACKAGE and row.get("resource-id", "").rsplit("/", 1)[-1].startswith(prefix)
+            and any(child.get("text", "").strip().casefold() == label.casefold() for child in row.iter("node"))
+        ]
+
+    select_tab(device, "scenes-tab")
+    if matching_rows("scene-open-", name):
+        raise RuntimeError("Tên ngữ cảnh đã có trên danh sách đang hiển thị.")
+    press("scene-create")
+    press("scene-create-press-custom")
+    press("scene-name")
+    device.run("shell", "input", "text", name.replace(" ", "%s"))
+    device.wait("tên ngữ cảnh đã nhập", lambda node: identified("scene-name")(node) and node.get("text") == name)
+    device.run("shell", "input", "keyevent", "4")
+    press("scene-add-action")
+    press("scene-action-device")
+
+    rows = matching_rows("device-picker-item-", target)
+    if len(rows) != 1:
+        raise RuntimeError("Cần đúng một thiết bị khớp tên trên màn hình chọn.")
+    picker_id = rows[0]["resource-id"]
+    wanted = action.casefold()
+    for attempt in range(3):
+        picked = next((
+            row for row in device.tree().iter("node")
+            if row.get("resource-id") == picker_id and row.get("package") == PACKAGE
+        ), None)
+        if picked is None:
+            raise RuntimeError("Không xác minh được hành động của thiết bị đã chọn.")
+        labels = {child.get("text", "").strip().casefold() for child in picked.iter("node")}
+        states = labels & {"bật", "tắt", "không chọn", "chưa chọn"}
+        if wanted in states:
+            break
+        if attempt == 2:
+            raise RuntimeError("Thiết bị chưa hỗ trợ chọn hành động này bằng Test ID.")
+        device.tap(picked.attrib)
+        time.sleep(0.6)
+    press("device-picker-done")
+    press("scene-save")
+    for _ in range(4):
+        if len(matching_rows("scene-open-", name)) == 1:
+            print(f"PASS: đã thấy ngữ cảnh mới {name} trong danh sách.")
+            return
+    raise RuntimeError("Chưa xác minh được ngữ cảnh mới. Kiểm tra danh sách trước khi chạy lại.")
+
+
+def alarm_row_matches(key, labels, requested_time, action_label, storage):
+    labels = {label.strip().removeprefix("-").strip().casefold() for label in labels}
+    source = key.removeprefix("alarm-row-").partition("_")[0]
+    storage_icons = labels & {"alarm-icon-storage-server", "alarm-icon-storage-device"}
+    if storage_icons:
+        storage_matches = storage_icons == {
+            "alarm-icon-storage-server" if storage == "server" else "alarm-icon-storage-device"
+        }
+    else:
+        storage_matches = source in {"server": {"server"}, "thiết bị": {"lan", "off"}}.get(storage, set())
+    return (
+        (not requested_time or requested_time in labels)
+        and (not action_label or action_label.casefold() in labels)
+        and (not storage or storage_matches)
+    )
+
+
+def timer_list_matches(tree, name):
+    nodes = [node.attrib for node in tree.iter("node") if node.get("package") == PACKAGE]
+    title = f"Hẹn giờ {name}".casefold()
+    return any(map(identified("alarm-add"), nodes)) and any(
+        node.get("text", "").strip().casefold() == title for node in nodes
+    )
+
+
+def run_timer(device, workflow, name, existing_time, new_time, action, storage):
+    def element(test_id):
+        return device.wait(test_id, identified(test_id))
+
+    def press(test_id):
+        device.tap(element(test_id))
+
+    def option(test_id):
+        for row in device.tree().iter("node"):
+            if row.get("package") == PACKAGE and identified(test_id)(row.attrib):
+                label = next((child.get("text", "").strip() for child in row.iter("node") if child.get("text", "").strip()), "")
+                if label:
+                    device.tap(row.attrib)
+                    return label.casefold()
+        raise RuntimeError(f"Không đọc được lựa chọn {test_id}.")
+
+    tree = device.tree()
+    short = re.fullmatch(r"công tắc\s+(\S+)", name, re.IGNORECASE)
+    alias = short.group(1) if short and not short.group(1).isdecimal() else None
+    if not timer_list_matches(tree, name) and alias and timer_list_matches(tree, alias):
+        name = alias
+
+    if not timer_list_matches(tree, name):
+        card = switch_card(tree, name)
+        if not card and alias and (candidate := switch_card(tree, alias)):
+            name, card = alias, candidate
+        if not card:
+            raise RuntimeError("Mở màn hình có thẻ Test ID của đúng thiết bị trước khi chạy.")
+        if card[2] == "offline" and storage == "thiết bị":
+            raise RuntimeError("OFFLINE: không thể xác minh lưu trực tiếp lên thiết bị.")
+        device.hold(card[0])
+        device.tap(device.scroll_to("mục Hẹn giờ", identified("device-timers")))
+    element("alarm-add")
+    if not timer_list_matches(device.tree(), name):
+        raise RuntimeError("Chưa xác minh được danh sách hẹn giờ thuộc đúng thiết bị.")
+    before = alarm_rows(device)
+    if workflow == "timer.create_device_timer":
+        # The list renders existing rows progressively. Include rows revealed
+        # just after the Add button appears in the pre-save baseline.
+        before.update(alarm_rows(device))
+    selected = None
+    if existing_time:
+        matches = [key for key, (_, labels) in before.items() if existing_time in labels]
+        if len(matches) != 1:
+            raise RuntimeError("Cần đúng một lịch hiển thị khớp giờ đã yêu cầu.")
+        selected = matches[0]
+        device.tap(before[selected][0])
+        element("alarm-save")
+    else:
+        press("alarm-add")
+        element("alarm-save")
+
+    expected_action = ""
+    expected_time = new_time
+    if workflow == "timer.delete_device_timer":
+        press("alarm-delete")
+        press("alarm-delete-dialog-confirm")
+    else:
+        if storage:
+            press("alarm-storage")
+            storage_id = "alarm-storage-server" if storage == "server" else "alarm-storage-device"
+            element(storage_id)
+            press(storage_id)
+        if new_time:
+            time_input = device.scroll_to("ô giờ hẹn", identified("alarm-time"))
+            if time_input.get("text") != new_time:
+                device.fill_time(time_input, new_time)
+                press("alarm-time-apply")
+                device.wait("giờ đã nhập", lambda node: identified("alarm-time")(node) and node.get("text") == new_time)
+        if action:
+            device.tap(device.scroll_to("mục Hành động", identified("alarm-action")))
+            action_id = "alarm-action-on" if action == "bật" else "alarm-action-off"
+            element(action_id)
+            expected_action = option(action_id)
+        if not expected_time:
+            for node in device.nodes():
+                if identified("alarm-time")(node):
+                    observed = node.get("text", "").strip()
+                    if re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", observed):
+                        expected_time = observed
+                    break
+        print(f"Xác minh sau lưu: lịch trước đó={sorted(before)}, giờ={expected_time or 'không đọc được'}, "
+              f"hành động={expected_action or 'mặc định'}, nơi lưu={storage or 'mặc định'}.")
+        press("alarm-save")
+
+    element("alarm-add")
+    for _ in range(4):
+        after = alarm_rows(device)
+        if workflow == "timer.delete_device_timer" and selected not in after:
+            print("PASS: danh sách hiển thị không còn lịch đã xóa.")
+            return
+        if workflow != "timer.delete_device_timer":
+            candidates = ({selected} & after.keys()) if selected else (after.keys() - before.keys())
+            matches = [
+                key for key in candidates
+                if alarm_row_matches(key, after[key][1], expected_time, expected_action, storage)
+            ]
+            if len(matches) == 1:
+                print(f"PASS: đã xác minh {matches[0]} và các trường được yêu cầu trên danh sách.")
+                return
+            print(f"Đối chiếu danh sách: dòng ứng viên={sorted(candidates)}, khớp={sorted(matches)}.")
+    raise RuntimeError("Chưa xác minh được thay đổi trong danh sách. Kiểm tra app trước khi chạy lại.")
+
+
+if __name__ == "__main__":
+    started = time.monotonic()
+    try:
+        adb, serial, workflow, *arguments = sys.argv[1:]
+        device = Device(adb, serial)
+        store = recipes()
+        draft = os.getenv("ARTEMIS_RECIPE_DRAFT") == "1"
+        recipe = store.draft_recipe(workflow) if draft else store.verified_recipe(workflow)
+        if draft and not recipe:
+            raise RuntimeError("Không có bản nháp recipe để chạy thử.")
+        if recipe:
+            label = "bản nháp" if draft else "đã duyệt"
+            print(f"Nguồn: recipe {workflow} ({label}, mã {store.recipe_hash(recipe)})")
+            summary = store.RecipeRunner(device).run(recipe, store.parse_slot_arguments(arguments))
+            if summary["skipped"]:
+                print(f"PASS: recipe {workflow}: màn hình đích đã hiển thị sẵn.")
+            else:
+                print(f"PASS: recipe {workflow}: {summary['steps']} bước đã chạy và xác minh.")
+        elif workflow == "device.toggle_power":
+            if arguments[0] == "chu kỳ":
+                cycle_power(device, *arguments[1:])
+            else:
+                toggle_power(device, *arguments)
+        elif workflow == "home.switch_house":
+            run_flow(device, *arguments)
+            print("PASS: đã xác minh tài khoản và nhà được yêu cầu.")
+        elif workflow in TAB_WORKFLOWS:
+            open_tab(device, TAB_WORKFLOWS[workflow])
+        elif workflow in MENU_WORKFLOWS:
+            open_menu_screen(device, *MENU_WORKFLOWS[workflow])
+        elif workflow in DIRECT_WORKFLOWS:
+            open_direct_screen(device, *DIRECT_WORKFLOWS[workflow])
+        elif workflow == "scene.create_press":
+            run_press_scene(device, *arguments)
+        elif workflow in DEVICE_ACTION_WORKFLOWS:
+            run_device_action(device, workflow, *arguments)
+        elif workflow in TIMER_WORKFLOWS:
+            run_timer(device, workflow, *arguments)
+        else:
+            raise RuntimeError("Workflow chưa có bộ thực thi Test ID.")
+    except (RuntimeError, subprocess.SubprocessError, ET.ParseError) as error:
+        print(f"FAIL: {error}")
+        sys.exit(1)
+    finally:
+        print(f"Thời gian kịch bản: {time.monotonic() - started:.2f}s · LLM: 0 lượt, 0 token")

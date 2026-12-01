@@ -290,9 +290,29 @@
             <label>Chế độ chạy</label>
             <div class="seg" id="profileSeg">
               <button data-profile="flash" class="active">⚡ Flash · nhanh</button>
+              <button data-profile="fixed">Test ID · 0 token</button>
               <button data-profile="pro">🧠 Pro · có plan</button>
             </div>
             <div class="hint" style="margin-top:6px">Flash: 3–5s/bước. Pro: chậm hơn, có kiểm tra từng mốc.</div>
+            <div class="hint" id="fixedProfileHint" hidden>Nhập yêu cầu tự nhiên. Knowledge Base tự chọn workflow; bộ Test ID chỉ trích các tham số workflow cần và chạy 0 token LLM. Không cần nhớ cú pháp câu lệnh. <a href="/api/test-id/workflows" target="_blank" rel="noopener">Xem độ phủ Test ID của KB</a>
+              <details class="recipe-panel" id="recipePanel" style="margin-top:8px">
+                <summary>Recipe Test ID (sinh 1 lần bằng LLM → chạy thử → duyệt → 0 token)</summary>
+                <div class="hint" id="recipeCoverage" style="margin:6px 0"></div>
+                <div class="row" style="gap:6px;flex-wrap:wrap">
+                  <input id="recipeWorkflow" list="recipeWorkflowList" placeholder="id workflow KB, vd room.sort_rooms" style="flex:1;min-width:220px">
+                  <datalist id="recipeWorkflowList"></datalist>
+                  <input id="recipeSlots" placeholder="tham số: device=Đèn bếp; name=..." style="flex:1;min-width:180px">
+                </div>
+                <div class="actions" style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
+                  <button class="btn small" id="btnRecipeView" type="button">Xem</button>
+                  <button class="btn small" id="btnRecipeGenerate" type="button">Sinh bản nháp (LLM)</button>
+                  <button class="btn small" id="btnRecipeVerify" type="button">Chạy thử trên máy</button>
+                  <button class="btn small" id="btnRecipeApprove" type="button">Duyệt</button>
+                </div>
+                <div class="hint" id="recipeStatus" style="margin-top:6px"></div>
+                <pre id="recipeJson" style="max-height:260px;overflow:auto;font-size:11px;white-space:pre-wrap" hidden></pre>
+              </details>
+            </div>
           </div>
           <div class="row">
             <div class="field">
@@ -639,6 +659,7 @@ function clearPresetSelection(){
 }
 function setProfile(profile){
   state.profile = profile;
+  $('fixedProfileHint').hidden = profile !== 'fixed';
   document.querySelectorAll('#profileSeg button').forEach(b => b.classList.toggle('active', b.dataset.profile === profile));
   persistSettings();
 }
@@ -1090,7 +1111,8 @@ function renderResult(summary){
     unverified: 'CHƯA XÁC MINH'};
   const icons = {pass: '✅', fail: '❌', stopped: '⏹', running: '⏳', unverified: '⚠️'};
   const cardClass = verdict === 'running' ? 'stopped' : verdict;
-  const meta = `${summary.steps_count || 0} bước · ${fmtDuration((summary.duration_seconds || 0) * 1000)} · ${Math.round(summary.cost_vnd || 0)}đ`;
+  const meta = `${summary.steps_count || 0} bước · ${fmtDuration((summary.duration_seconds || 0) * 1000)} · ${Math.round(summary.cost_vnd || 0)}đ`
+    + (summary.source_label ? ` · Nguồn: ${summary.source_label}` : '');
   const issues = (summary.issues || []).filter(Boolean);
   const chips = (summary.highlights || []).filter(Boolean);
   const issueHtml = verdict !== 'pass' && issues.length
@@ -1350,6 +1372,10 @@ const PREPARE_STATUS_LABEL = {
 async function preparePrompt(refresh){
   const goal = $('goal').value.trim();
   if(goal.length < 5){ toast('Nhập prompt ít nhất 5 ký tự rồi mới chuẩn bị được.', 'err'); return; }
+  if(state.profile === 'fixed'){
+    if(!confirm('Chuẩn bị prompt bằng Knowledge Base cần Pro và có thể dùng token LLM. Chuyển sang Pro để chuẩn bị?')) return;
+    setProfile('pro');
+  }
   $('promptPreviewBox').style.display = 'block';
   $('promptPreview').value = 'Đang chuẩn bị trên máy chủ (truy xuất KB → tổng hợp LLM)…';
   $('prepareStatus').textContent = '';
@@ -1493,6 +1519,10 @@ async function previewPrompt(){
 function usePreviewedPrompt(){
   const text = $('promptPreview').value.trim();
   if(text.length < 5){ toast('Prompt hoàn chỉnh quá ngắn.', 'err'); return; }
+  if(state.profile === 'fixed'){
+    if(!confirm('Chế độ Test ID chỉ chạy kịch bản đã hỗ trợ. Chuyển sang Pro để sử dụng prompt này? Pro dùng token LLM.')) return;
+    setProfile('pro');
+  }
   setPromptOverride(text);
   // Nói rõ hệ quả: agent nhận đúng bản này và không tự lấy thêm kiến thức lần nữa.
   toast('Sẽ chạy bằng prompt hoàn chỉnh này (' + text.length + ' ký tự). Agent không truy xuất KB lần nữa.', 'ok');
@@ -1509,7 +1539,7 @@ async function runTask(){
   if(!state.serial){ toast('Chưa có thiết bị. Cắm USB và bật USB debugging rồi bấm ↻ Thiết bị.', 'err'); return; }
 
   // Kiểm tra kiến thức trước khi chạy: flash sẽ không dùng được workflow nào cả.
-  const kb = await knowledgePreflight(goal);
+  const kb = state.profile === 'fixed' ? null : await knowledgePreflight(goal);
   if(kb && state.profile === 'flash'){
     const switchToPro = confirm(
       'Tìm thấy workflow "' + kb.ids.join(', ') + '" cho app này.\n\n'
@@ -1546,14 +1576,20 @@ async function runTask(){
         package: $('pkg').value.trim(), serial: state.serial,
         test_name: $('testName').value.trim(),
         max_seconds: state.maxSeconds,
-        prompt_override: promptOverride
+        prompt_override: state.profile === 'fixed' ? '' : promptOverride
       })
     });
     state.task = result.task; state.startTs = Date.now();
     toast('Đã bắt đầu task ' + result.task.id, 'ok');
     (result.warnings || []).forEach(warning => toast(warning, 'err'));
   }catch(e){
-    toast(e.message, 'err');
+    if(state.profile === 'fixed' && e.message.includes('chưa có bộ thực thi Test ID')){
+      if(confirm('Yêu cầu này chưa có recipe hay kịch bản Test ID. Chuyển sang Pro + Knowledge Base? Pro dùng token LLM (Planner rút gọn khi KB khớp đúng workflow). Sau khi kiểm tra lại yêu cầu, bấm Chạy test để bắt đầu.')){
+        setProfile('pro');
+      }
+    }else{
+      toast(e.message, 'err');
+    }
     $('btnRun').disabled = false;
   }
 }
@@ -2196,7 +2232,7 @@ try{
   const savedPackage = localStorage.getItem('testconsole.package');
   if(savedPackage){ $('pkg').value = savedPackage; }
   const savedProfile = localStorage.getItem('testconsole.profile');
-  if(savedProfile === 'flash' || savedProfile === 'pro'){ setProfile(savedProfile); }
+  if(['flash', 'pro', 'fixed'].includes(savedProfile)){ setProfile(savedProfile); }
   // Khôi phục bản prompt tester đã duyệt: nó từng chỉ nằm trong bộ nhớ trang, nên chỉ cần
   // tải lại trang (hoặc khởi động lại console) là mất, và lượt chạy sau lặng lẽ dùng câu
   // gốc không có kiến thức.
@@ -2223,6 +2259,77 @@ bindEvents();
 loadHealth();
 loadHistory();
 api('/api/tasks?limit=1').then(items => { if(items.length) ensureTask(items[0]); }).catch(() => {});
+
+/* ---- Recipe Test ID: sinh nháp → chạy thử → duyệt ---- */
+const RECIPE_STATUS = {verified:'đã duyệt · chạy 0 token', draft:'bản nháp · cần chạy thử rồi duyệt',
+  unsupported:'chưa hỗ trợ bằng Test ID', none:'chưa có recipe'};
+function recipeId(){ return $('recipeWorkflow').value.trim(); }
+function showRecipe(view){
+  const recipe = view.draft || view.verified;
+  let text = 'Trạng thái: ' + (RECIPE_STATUS[view.status] || view.status);
+  if(view.contract) text += ' · Hợp đồng Test ID: ' + view.contract;
+  const run = view.last_draft_run;
+  if(run) text += ` · Lần chạy thử ${run.task_id}: ${run.status === 'running' ? 'đang chạy' : (run.passed ? 'ĐẠT' : 'KHÔNG ĐẠT')}`
+    + (run.same_content ? '' : ' (nội dung đã đổi, cần chạy lại)');
+  if(recipe && recipe.unsupported_reason) text += ' · Lý do: ' + recipe.unsupported_reason;
+  $('recipeStatus').textContent = text;
+  $('recipeJson').hidden = !recipe;
+  $('recipeJson').textContent = recipe ? JSON.stringify(recipe, null, 2) : '';
+}
+async function loadRecipeCoverage(){
+  try{
+    const data = await api('/api/test-id/workflows');
+    const r = data.recipes || {};
+    $('recipeCoverage').textContent = `KB: ${data.ready}/${data.total} workflow chạy được bằng Test ID`
+      + ` · recipe đã duyệt ${r.verified || 0}, nháp ${r.draft || 0}, chưa hỗ trợ ${r.unsupported || 0}`;
+    $('recipeWorkflowList').innerHTML = (data.workflows || [])
+      .filter(item => item.test_id_mapped)
+      .map(item => `<option value="${esc(item.id)}">${esc(item.name)} · ${esc(item.executor || item.recipe_status)}</option>`).join('');
+  }catch(e){ $('recipeCoverage').textContent = 'Không tải được độ phủ Test ID: ' + e.message; }
+}
+async function recipeAction(kind){
+  const id = recipeId();
+  if(!id){ toast('Nhập id workflow KB.', 'err'); return; }
+  const base = '/api/test-id/recipes/' + encodeURIComponent(id);
+  try{
+    if(kind === 'view'){
+      showRecipe(await api(base));
+    }else if(kind === 'generate'){
+      $('recipeStatus').textContent = 'Đang sinh bản nháp (1 lượt LLM, không ảnh)…';
+      const r = await api(base + '/generate', {method:'POST'});
+      const usage = r.usage || {};
+      toast(`Sinh recipe: ${r.attempts} lượt, ${usage.prompt_tokens || 0} token vào / ${usage.completion_tokens || 0} token ra`, r.ok ? 'ok' : 'err');
+      if(!r.ok){
+        $('recipeStatus').textContent = 'Model chưa viết được recipe hợp lệ: ' + (r.errors || []).join('; ');
+        $('recipeJson').hidden = !r.raw; $('recipeJson').textContent = r.raw || '';
+        return;
+      }
+      showRecipe(await api(base));
+    }else if(kind === 'verify'){
+      if(!state.serial){ toast('Chưa có thiết bị.', 'err'); return; }
+      const r = await api(base + '/verify', {method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({serial: state.serial, slots: $('recipeSlots').value.trim(), max_seconds: state.maxSeconds})});
+      state.task = r.task; state.startTs = Date.now();
+      setTab('steps');
+      ensureTask(r.task);
+      toast('Đang chạy thử bản nháp ' + id + ' (0 token). Xong thì bấm Duyệt nếu ĐẠT.', 'ok');
+    }else if(kind === 'approve'){
+      await api(base + '/approve', {method:'POST'});
+      toast('Đã duyệt recipe ' + id + '. Từ giờ Test ID chạy workflow này 0 token.', 'ok');
+      showRecipe(await api(base));
+      loadRecipeCoverage();
+    }
+  }catch(e){
+    $('recipeStatus').textContent = e.message;
+    toast(e.message, 'err');
+  }
+}
+$('btnRecipeView').addEventListener('click', () => recipeAction('view'));
+$('btnRecipeGenerate').addEventListener('click', () => recipeAction('generate'));
+$('btnRecipeVerify').addEventListener('click', () => recipeAction('verify'));
+$('btnRecipeApprove').addEventListener('click', () => recipeAction('approve'));
+$('recipePanel').addEventListener('toggle', () => { if($('recipePanel').open) loadRecipeCoverage(); });
+
 poll();
 tick();
 screenLoop();

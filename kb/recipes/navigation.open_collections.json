@@ -1,0 +1,11 @@
+{
+  "workflow": "navigation.open_collections",
+  "version": 1,
+  "status": "verified",
+  "source": "ported",
+  "description": "Chọn tab Ngữ cảnh và xác minh tab đang được chọn.",
+  "slots": {},
+  "steps": [
+    {"op": "select_tab", "id": "scenes-tab"}
+  ]
+}

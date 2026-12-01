@@ -27,6 +27,7 @@ Two properties matter more than formatting:
 
 from __future__ import annotations
 
+from artemis.knowledge.hunonic_selectors import selector_hint
 from artemis.knowledge.models import RetrievalResult, Workflow, WorkflowHit
 from artemis.knowledge.retrieval import split_hits
 
@@ -127,6 +128,8 @@ def render_workflow(hit: WorkflowHit, *, compact: bool = False) -> list[str]:
                 "hãy tự khám phá các bước trên UI hiện tại."
             )
         return lines
+    if hint := selector_hint(workflow):
+        lines.append(hint)
     if workflow.preconditions:
         lines.append(
             "  Điều kiện trước: " + "; ".join(_one_line(text) for text in workflow.preconditions)

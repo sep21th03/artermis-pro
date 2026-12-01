@@ -1,0 +1,11 @@
+{
+  "workflow": "navigation.open_rooms",
+  "version": 1,
+  "status": "verified",
+  "source": "ported",
+  "description": "Chọn tab Phòng và xác minh tab đang được chọn.",
+  "slots": {},
+  "steps": [
+    {"op": "select_tab", "id": "rooms-tab"}
+  ]
+}

@@ -62,6 +62,9 @@ REMOTE_USER_AGENT = "ARTEMIS/1.0"
 #: và tester đã xem/sửa. Không có nó thì ARTEMIS lấy thêm một lần nữa và khối kiến
 #: thức vào prompt hai lần.
 PRESUPPLIED_ENV = "ARTEMIS_KB_PRESUPPLIED"
+#: Đi kèm ``PRESUPPLIED_ENV``: id các workflow KB chính đã xác nhận trong khối kiến thức
+#: console ghép sẵn (phân tách bằng dấu phẩy). Planner dùng nó để chọn chế độ rút gọn.
+TRUSTED_IDS_ENV = "ARTEMIS_KB_TRUSTED_IDS"
 
 
 def knowledge_presupplied() -> bool:
@@ -173,9 +176,16 @@ def retrieve_for_run(
     if knowledge_presupplied():
         # Console đã ghép khối kiến thức vào prompt và tester đã xem/sửa nó. Lấy
         # thêm lần nữa là chèn hai lần.
+        # Workflow chính đã xác nhận lúc console chuẩn bị prompt: chỉ là nhãn để
+        # Planner chọn chế độ rút gọn; không thêm chữ nào vào prompt.
+        trusted = [
+            item.strip() for item in (os.getenv(TRUSTED_IDS_ENV) or "").split(",") if item.strip()
+        ]
         return KnowledgeContext(
             reason="Prompt đã có khối kiến thức do console ghép sẵn",
             source="console",
+            workflow_ids=list(trusted),
+            trusted_ids=trusted,
         )
     remote = remote_api_url()
     if remote:

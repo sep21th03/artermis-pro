@@ -1,0 +1,15 @@
+{
+  "workflow": "navigation.open_notifications",
+  "version": 1,
+  "status": "verified",
+  "source": "ported",
+  "description": "Mở Trung tâm thông báo từ Menu và xác minh tiêu đề màn hình.",
+  "slots": {},
+  "done_if": {"id": "notifications-header"},
+  "steps": [
+    {"op": "select_tab", "id": "home-menu-tab"},
+    {"op": "scroll_to", "id": "menu-notifications"},
+    {"op": "tap", "id": "menu-notifications", "strict": true},
+    {"op": "assert_exists", "id": "notifications-header"}
+  ]
+}

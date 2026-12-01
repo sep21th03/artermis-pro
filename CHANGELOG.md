@@ -4,6 +4,38 @@
 
 ### Added
 
+- **Recipe Test ID: workflow KB chạy bằng kịch bản JSON khai báo, 0 token.**
+  `apps/test_console/testid_recipe.py` là interpreter chung (op `select_tab`, `tap`, `hold`, `wait`,
+  `scroll_to`, `input`, `back`, `assert_exists`, `assert_text`, `assert_absent`; target theo `id`,
+  `label` hoặc `id_prefix` + `label` cho Test ID dạng `<id>`; slot `{tên}`). Schema từ chối toạ độ, giá
+  trị số, op lạ và recipe không có bước kiểm chứng. 9 workflow TAB/MENU đã chuyển sang `kb/recipes/*.json`;
+  test chứng minh chúng gửi **đúng chuỗi lệnh adb** như flow Python cũ. Flow phức tạp (hẹn giờ, ngữ cảnh,
+  chuyển nhà, bật/tắt theo chu kỳ) vẫn là Python. `resolve_goal` ưu tiên recipe đã duyệt, và nay nhận cả
+  workflow TAB/MENU/DIRECT do KB chọn từ câu tự nhiên (trước đây "mở trung tâm thông báo" báo "chưa có bộ
+  thực thi" dù flow đã có).
+- **Sinh recipe bằng một lượt LLM, chạy thử, duyệt.** `testid_recipe_gen.py`: prompt ~3,5k ký tự (bước +
+  tiêu chí của workflow KB, hợp đồng `SELECTORS`, 2 ví dụ), không ảnh, `reasoning_effort=low`; đầu ra
+  qua schema + hợp đồng Test ID (id ngoài hợp đồng hoặc id bản ghi cụ thể bị từ chối), sửa tối đa một lần,
+  hoặc trả `unsupported` khi workflow cần thao tác DSL không có (ví dụ kéo thả). Đo với LLM thật: mỗi
+  workflow 1 lượt, ~1.000 token vào / 50–130 token ra, ~1s (`navigation.open_display_settings`,
+  `navigation.open_language_settings` ra bản nháp hợp lệ; `room.sort_rooms` đúng là `unsupported`). API
+  `GET /api/test-id/recipes/{id}`, `POST …/generate` (ghi `kb/recipes/drafts/`), `POST …/verify` (chạy bản
+  nháp trên máy, `ARTEMIS_RECIPE_DRAFT=1`), `POST …/approve` (chỉ khi lần chạy thử gần nhất ĐẠT **và**
+  nội dung không đổi từ lúc chạy thử, so bằng `recipe_hash`). Lần chạy thường không bao giờ dùng bản nháp.
+  Panel "Recipe Test ID" trong chế độ Test ID; báo cáo kết quả ghi nguồn chạy (recipe / Python / Pro rút gọn / Pro).
+- **Planner rút gọn `known_workflow` cho workflow KB đã xác nhận.** Console truyền workflow chính đã xác
+  nhận qua `ARTEMIS_KB_TRUSTED_IDS`; Planner bỏ `thinking_process`, `examples_initial`, bước tạo
+  scratchpad và khối `knowledge_guidance` dài (giữ quy tắc cốt lõi trong khối ngắn), và dừng ngay khi
+  `task_plan` hợp lệ thay vì gọi LLM thêm một lượt chỉ để nhận câu trả lời rỗng. Tắt bằng
+  `ARTEMIS_PLANNER_SLIM=0`. Không có workflow xác nhận thì prompt Planner **y hệt** trước (test so băm).
+  Đo bằng `scratch/planner_bench.py --trusted …` trên 3 prompt Hunonic thật (gemini-3.5-flash-lite):
+
+  | Goal | Full: lượt / token vào / thời gian | Rút gọn: lượt / token vào / thời gian |
+  |---|---|---|
+  | Tạo hẹn giờ ổ cắm 12 (3,7k ký tự) | 3 / 22.278 / 5,9s | 1 / 4.513 / 1,9s |
+  | Đăng nhập + chuyển nhà Dled (8,4k) | 3 / 26.930 / 4,3s | 1 / 6.017 / 1,7s |
+  | Đăng nhập + chuyển nhà + tạo ngữ cảnh (8,2k) | 10 / 95.800 / 17,8s (6 lỗi fallback) | 1 / 5.888 / 2,0s |
+
 - **Bộ Knowledge Base của app Hunonic được versioned trong repo ([`kb/`](./kb/README.md)).** 63 workflow
   (62 `draft` + 1 `verified`) + 26 `device_action.*` + nav graph trích bằng AST (404 màn hình · 433 cạnh
   có bằng chứng · 429 overlay · 1.084 điểm không phân tích được) + 96 ca kiểm tra retrieval + báo cáo
