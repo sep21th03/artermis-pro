@@ -273,7 +273,17 @@ def parse_timer_fields(workflow, text):
 
 def select_tab(device, test_id):
     match = identified(test_id)
-    node = device.wait("tab được yêu cầu", match)
+    node = None
+    for _ in range(4):
+        try:
+            node = device.wait("tab được yêu cầu", match, timeout=3)
+            break
+        except RuntimeError:
+            # Đang ở màn con (chi tiết phòng/thiết bị, form...) không có thanh tab: lùi lại.
+            device.run("shell", "input", "keyevent", "4")
+            time.sleep(0.8)
+    if node is None:
+        node = device.wait("tab được yêu cầu", match)
     if node.get("selected") != "true":
         if node.get("enabled") != "true" or node.get("clickable") != "true":
             raise RuntimeError("Tab hiện không thao tác được.")
@@ -642,7 +652,8 @@ def current_house(device):
     home_top(device)
     texts = [n for n in device.nodes() if n.get("text", "").strip()
              and ord(n.get("text").strip()[0]) < 0xE000]
-    texts.sort(key=lambda n: tuple(map(int, re.findall(r"\d+", n.get("bounds", "")))[1::-1]))
+    # (top, left): dòng trên cùng, rồi bên trái nhất.
+    texts.sort(key=lambda n: tuple([int(v) for v in re.findall(r"\d+", n.get("bounds", ""))][1::-1]))
     if not texts:
         raise RuntimeError("Không đọc được tên nhà trên Trang chủ.")
     return texts[0].get("text").strip()
