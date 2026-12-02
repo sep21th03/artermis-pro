@@ -366,6 +366,17 @@ def payload_state(data: Any, device: CloudDevice) -> str | None:
                     if key in data), None)
     if channel is not None and channel != str(device.index_in_root):
         return None
+    # Lệnh/phản hồi điều khiển công tắc (SwitchCmdNew.getCmdTurnOnOffWithAction):
+    # {"<root_type>": 0, "action": mã} với mã = index_in_root*2, trừ 1 nếu bật.
+    # Đo trên wswitch3v kênh 1 (02/12/2026): bật → action 1, tắt → action 2, phản hồi có "result": 1.
+    root = getattr(device, "root_type", "")
+    if root and str(data.get(root)) == "0" and isinstance(data.get("action"), int) and channel is None:
+        code = data["action"]
+        if code < 1 or str(data.get("result", 1)) == "0":
+            return None
+        if str((code + 1) // 2) != str(device.index_in_root or "1"):
+            return None
+        return _ON if code % 2 else _OFF
     if channel is None and multi:
         nested = data.get(str(device.index_in_root))
         return _turn(nested) if nested is not None else None

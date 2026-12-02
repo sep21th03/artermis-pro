@@ -193,6 +193,28 @@ def scan_inventory(flows, device, swipes: int = 8) -> list[dict]:
     return list(found.values())
 
 
+SESSIONS_FILE = HERE / "data" / "device-sessions.json"
+
+
+def _load_sessions() -> dict:
+    try:
+        return json.loads(SESSIONS_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _remember_session(serial: str, account: str, house: str) -> None:
+    """Tài khoản + nhà đã xác minh gần nhất trên từng điện thoại (chỉ để bỏ bước mở Menu)."""
+    if not serial or not account:
+        return
+    sessions = _load_sessions()
+    sessions[serial] = {"account": account, "house": house, "at": int(time.time())}
+    try:
+        SESSIONS_FILE.write_text(json.dumps(sessions, ensure_ascii=False, indent=1), encoding="utf-8")
+    except OSError:
+        pass
+
+
 def _fold(text: str) -> str:
     import unicodedata
 
@@ -777,10 +799,21 @@ class Runner:
                 import hunonic_oracle as oracle
             except ImportError:
                 from apps.test_console import hunonic_oracle as oracle
-            account = getattr(self, "account", "") or self.flows.current_account(self.device)
             house = getattr(self, "house", "") or self.flows.current_house(self.device)
-            cloud = oracle.HunonicCloud(oracle.OracleConfig.from_env(account))
-            devices = [d for d in cloud.devices() if _fold(d.home_name) == _fold(house)]
+            account = getattr(self, "account", "")
+            devices = None
+            if not account:
+                # Prompt không nói tài khoản: thử tài khoản đã xác minh lần trước trên máy này,
+                # chấp nhận nếu thẻ đang thấy trên Trang chủ đều thuộc nhà đó (khỏi mở Menu).
+                account, devices = self._remembered_account(oracle, house)
+            if not account:
+                account = self.flows.current_account(self.device)
+                self.flows.home_top(self.device)
+            if devices is None:
+                cloud = oracle.HunonicCloud(oracle.OracleConfig.from_env(account))
+                devices = [d for d in cloud.devices() if _fold(d.home_name) == _fold(house)]
+            self.account, self.house = account, house
+            _remember_session(self.serial, account, house)
             hints = self._scenario().ROOM_HINTS
             hints.clear()
             for device in devices:
@@ -791,6 +824,29 @@ class Runner:
         except Exception as error:  # noqa: BLE001 - thiếu API thì chỉ chọn được theo tên
             say(f"⚠ Không lấy được danh sách thiết bị qua API ({str(error)[:160]}): chỉ chọn được theo tên.")
         return self._cloud
+
+    def _remembered_account(self, oracle, house: str):
+        """(tài khoản, thiết bị của nhà) nếu tài khoản đã nhớ khớp màn hình hiện tại, ngược lại ("", None)."""
+        remembered = _load_sessions().get(self.serial) or {}
+        account = remembered.get("account", "")
+        if not account or _fold(remembered.get("house", "")) != _fold(house):
+            return "", None
+        try:
+            cloud = oracle.HunonicCloud(oracle.OracleConfig.from_env(account))
+            devices = [d for d in cloud.devices() if _fold(d.home_name) == _fold(house)]
+        except Exception:  # noqa: BLE001 - không tra được thì đọc Menu như cũ
+            return "", None
+        known = {_fold(d.name) for d in devices}
+        cards = [_fold(c["name"]) for c in _cards_on_screen(self.flows, self.device) if c["name"]]
+        if cards:
+            ok = all(name in known for name in cards)
+        else:  # APK không có testID thẻ: đối chiếu chữ trên màn hình
+            texts = {_fold(n.get("text", "")) for n in self.device.nodes() if n.get("text", "").strip()}
+            ok = len(texts & known) >= 3
+        if not ok or not devices:
+            return "", None
+        say(f"Tài khoản {account}: nhớ từ lần chạy trước trên máy này, khớp nhà {house} và thẻ trên Trang chủ.")
+        return account, devices
 
     def _classify(self, name: str) -> dict:
         matches = self._cloud_index().get(_fold(name), [])
@@ -934,7 +990,9 @@ class Runner:
 
     # Kiểm chứng theo thời gian -------------------------------------------
     def _oracle(self, names):
-        return self._scenario().start_oracle(names)
+        if not getattr(self, "account", ""):
+            self._cloud_index()  # đọc tài khoản + nhà đang mở (một lần mỗi lượt chạy)
+        return self._scenario().start_oracle(names, getattr(self, "account", ""), getattr(self, "house", ""))
 
     def _with_oracle(self, names, call):
         oracle = self._oracle(names)

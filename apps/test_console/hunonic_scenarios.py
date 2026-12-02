@@ -27,7 +27,8 @@ import time
 TIMER_TOLERANCE_S = float(os.getenv("ARTEMIS_TIMER_TOLERANCE_S", "10"))
 SCENE_TOLERANCE_S = float(os.getenv("ARTEMIS_SCENE_TOLERANCE_S", "5"))
 #: Thời gian tối thiểu từ lúc bắt đầu tạo hẹn giờ tới mốc (đo: tạo qua UI ~30–45s).
-TIMER_LEAD_S = float(os.getenv("ARTEMIS_TIMER_LEAD_S", "90"))
+# Tạo hẹn giờ bằng Test ID đo được ~30s (02/12/2026, SM-A066B); dưới 15s tới mốc thì bước tự báo lỗi.
+TIMER_LEAD_S = float(os.getenv("ARTEMIS_TIMER_LEAD_S", "60"))
 
 _HISTORY_ENTRY = re.compile(r"^(?P<name>.+?)\s+(?P<state>bật|tắt)(?:\s+bởi\s+(?P<actor>.+))?$", re.IGNORECASE)
 _HISTORY_TIME = re.compile(r"^(\d{2}):(\d{2}):(\d{2})\s*-\s*(\d{2})/(\d{2})/(\d{4})$")
@@ -307,7 +308,13 @@ def verify_timer_fire(flows, device, action: str, name: str, storage: str = "", 
         if margin < 15:
             raise RuntimeError(f"Tạo hẹn giờ mất {run.clock.now() - created_at:.0f}s, chỉ còn {margin:.0f}s tới mốc; "
                                "tăng ARTEMIS_TIMER_LEAD_S rồi chạy lại.")
-        run.wait_until(slot + TIMER_TOLERANCE_S + 5, f"mốc {hhmm} + {TIMER_TOLERANCE_S:.0f}s")
+        if (live := run.oracle_device(name)) is not None:
+            # MQTT thấy sự kiện ngay khi thiết bị báo: dừng chờ luôn, không đợi hết ±10s.
+            run.wait_until(slot - TIMER_TOLERANCE_S - 5, f"gần mốc {hhmm}")
+            oracle.wait_state(live, action, created_at - run.clock.offset,
+                              slot + TIMER_TOLERANCE_S + 2 - run.clock.offset)
+        else:
+            run.wait_until(slot + TIMER_TOLERANCE_S + 5, f"mốc {hhmm} + {TIMER_TOLERANCE_S:.0f}s")
     finally:
         if created and by_agent:
             try:
@@ -415,8 +422,10 @@ def _judge_reaction(run: Scenario, target: str, action: str, since: float, label
 
 
 # ── Oracle MQTT tuỳ chọn ─────────────────────────────────────────────────
-def start_oracle(names: list[str]):
-    """Recorder MQTT cho các thiết bị, hoặc None nếu chưa cấu hình (dùng Lịch sử thay thế)."""
+def start_oracle(names: list[str], customer: str = "", home: str = ""):
+    """Recorder MQTT cho các thiết bị, hoặc None nếu chưa cấu hình (dùng Lịch sử thay thế).
+
+    ``customer``: tài khoản đang mở trong app (tra thiết bị qua tài khoản hỗ trợ)."""
     if os.getenv("ARTEMIS_ORACLE", "auto") == "history":
         return None
     try:
@@ -424,9 +433,9 @@ def start_oracle(names: list[str]):
             import hunonic_oracle as oracle_module
         except ImportError:
             from apps.test_console import hunonic_oracle as oracle_module
-        config = oracle_module.OracleConfig.from_env()
+        config = oracle_module.OracleConfig.from_env(customer)
         cloud = oracle_module.HunonicCloud(config)
-        devices = [cloud.find(name) for name in names]
+        devices = [cloud.find(name, home) for name in names]
         recorder = oracle_module.Recorder(config, devices).start()
     except Exception as error:  # noqa: BLE001 - MQTT là nguồn bổ sung, Lịch sử vẫn đo được
         if os.getenv("ARTEMIS_ORACLE") == "mqtt":

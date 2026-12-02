@@ -187,6 +187,9 @@ def test_timer_uses_mqtt_when_available(timer_run, capsys):
         def first_state(self, device, state, since):
             return oracle.Event(SLOT + 1.25, "u/1/R/1/ok", "report", '{"turn":1}', "bật")
 
+        def wait_state(self, device, state, since, until):
+            return self.first_state(device, state, since)
+
         def offline_during(self, a, b):
             return False
 
