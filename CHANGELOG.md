@@ -4,6 +4,18 @@
 
 ### Added
 
+- **Lịch sử chạy theo dõi token và kết luận.** Khi task kết thúc, console chốt vào `tasks.json`: kết luận
+  (ĐẠT / KHÔNG ĐẠT / CHƯA XÁC MINH / ĐÃ DỪNG), token vào/ra, token cache, số lượt LLM, token theo vai trò
+  (planner, operator, checker…, `compile` = biên dịch câu lệnh), session ARTEMIS của task hoặc của từng
+  bước LLM trong chương trình test, số bước, bộ thực thi. Token đọc từ `perf_events.jsonl` của các session
+  (model gọi thẳng Google không đi qua proxy nên số của proxy thiếu); không có perf thì dùng số của proxy.
+  Chi phí tính từ token theo bảng giá `BUDGET_PRICE_*` khi proxy không ghi (đánh dấu `*`). Task cũ được
+  bổ sung số liệu lần đầu mở lịch sử (chỉ đọc file, không gọi API). Bảng lịch sử có cột Nguồn chạy, Kết
+  quả, Token, Chi phí; lọc theo kết luận; chọn 20/50/100 task; dải tổng hợp (tỉ lệ ĐẠT, token, lượt LLM,
+  chi phí, số task 0 token, thời lượng TB). `GET /api/tasks/stats?days=7` tổng hợp theo ngày.
+- Chương trình test: đăng nhập, chuyển nhà, bật/tắt, mở màn hình được tính là kiểm chứng (đều tự xác
+  minh trên UI); bước LLM không có Checker xác nhận và không có bước `verify_*` sau nó làm kết quả là
+  CHƯA XÁC MINH thay vì ĐẠT.
 - **testID ảo: bộ test chạy trên APK không có testID.** `scripts/kb_extract_locators.py` đọc source
   app (thư mục làm việc hoặc `--ref`), đổi mỗi `testID` thành chữ hiển thị (`translate(key)` → `vi.json`,
   chữ trên props/object literal) hoặc ký tự icon font (glyphmap của react-native-vector-icons; tab theo

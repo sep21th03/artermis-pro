@@ -216,7 +216,25 @@ def test_variables_flow_into_the_llm_step(runner, monkeypatch, capsys):
     assert "ARTEMIS_FIXED_STEPS_DIR" not in seen["env"]
     assert ("login", "0972842548") in flows.calls and ("house", "dled") in flows.calls
     out = capsys.readouterr().out
-    assert "Gán $wifi_sw = Wifi B" in out and "CHƯA XÁC MINH" in out and "1 bước LLM" in out
+    assert "Gán $wifi_sw = Wifi B" in out and "1 bước LLM" in out
+    # Checker của bước LLM xác nhận 1 tiêu chí ⇒ có bằng chứng.
+    assert "PASS:" in out and "Checker xác minh 1 tiêu chí" in out
+
+
+def test_llm_step_without_evidence_is_unverified_even_if_login_passed(runner, monkeypatch, capsys):
+    run, _ = runner
+
+    class Process:
+        stdout = iter(["Run outcome: task_status=completed, tests(passed=0, failed=0, inconclusive=0, unchecked=0)\n"])
+
+        def wait(self):
+            return 0
+
+    monkeypatch.setenv("ARTEMIS_LAUNCHER_JSON", '["artemis"]')
+    monkeypatch.setattr(program.subprocess, "Popen", lambda cmd, **kw: Process())
+    run.run({"steps": [{"op": "login", "account": "0999"}, {"op": "agent", "goal": "Tạo ngữ cảnh X"}]})
+    out = capsys.readouterr().out
+    assert "PASS:" not in out and "CHƯA XÁC MINH: bước LLM chưa được kiểm chứng: Tạo ngữ cảnh X" in out
 
 
 def test_failed_llm_step_fails_the_program(runner, monkeypatch):

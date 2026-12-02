@@ -904,6 +904,25 @@ class Task:
     source: str = ""
     recipe_workflow: str = ""
     recipe_hash: str = ""
+    # ── Theo dõi (lịch sử chạy) ─────────────────────────────────────────────
+    #: Kết luận đã chốt khi task kết thúc: pass | fail | unverified | stopped.
+    verdict: str = ""
+    verdict_text: str = ""
+    #: Token của mọi lượt LLM thuộc task: agent (perf của các session) + biên dịch câu lệnh.
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    cached_tokens: int = 0
+    llm_calls: int = 0
+    tokens_by_role: dict = field(default_factory=dict)
+    compile_tokens: int = 0
+    #: Session ARTEMIS của task (pro/flash) hoặc của từng bước LLM (chương trình test).
+    sessions: list = field(default_factory=list)
+    program_steps: int = 0
+    #: Bộ thực thi Test ID đã chạy (id workflow / kịch bản / "program").
+    workflow: str = ""
+    #: Chi phí tính từ token theo bảng giá của Budget (khi lượt LLM không đi qua proxy).
+    cost_estimated: bool = False
+    metrics_done: bool = False
 
 
 class Runner:
@@ -983,6 +1002,21 @@ class Runner:
     def history(self, limit: int = 30) -> list[dict]:
         with self._lock:
             return [asdict(t) for t in reversed(self._tasks[-limit:])]
+
+    def backfill_tracking(self, limit: int) -> None:
+        """Task cũ (trước khi có số liệu theo dõi): đọc token từ perf, chốt kết luận Test ID."""
+        with self._lock:
+            pending = [t for t in self._tasks[-limit:] if not t.metrics_done and t.status != "running"]
+        changed = False
+        for task in pending:
+            try:
+                finish_tracking(task, None, quick=True)
+                changed = True
+            except Exception:  # noqa: BLE001 - task cũ hỏng số liệu thì để trống
+                task.metrics_done = True
+        if changed:
+            with self._lock:
+                self._save_tasks()
 
     def task_log(self, task_id: str) -> Path | None:
         with self._lock:
@@ -1083,8 +1117,16 @@ class Runner:
                 log_path=str(log_path),
                 source=source,
                 recipe_workflow=recipe_workflow,
+                workflow=(workflow if req.profile == "fixed" else ""),
                 recipe_hash=digest,
             )
+            if program is not None:
+                usage = compiled.get("usage") or {}
+                task.program_steps = len(program["steps"])
+                task.compile_tokens = int(usage.get("prompt_tokens") or 0) + int(usage.get("completion_tokens") or 0)
+                task.tokens_by_role = {"compile": {"prompt": int(usage.get("prompt_tokens") or 0),
+                                                   "completion": int(usage.get("completion_tokens") or 0),
+                                                   "calls": int(usage.get("calls") or 0)}}
             self._current = task
             self._tasks.append(task)
             self._lines.clear()
@@ -1289,6 +1331,12 @@ class Runner:
                     task.status = "failed" if rc != 0 else "success"
                 self._proc = None
                 self._save_tasks()
+            try:
+                finish_tracking(task, snapshot)
+                with self._lock:
+                    self._save_tasks()
+            except Exception as exc:  # noqa: BLE001 - số liệu theo dõi không được chặn task
+                print(f"⚠ Không chốt được số liệu theo dõi của {task.id}: {exc}")
 
     @staticmethod
     def _capture_final_screen(task: Task) -> None:
@@ -1786,7 +1834,117 @@ def _task_summary(task: Task) -> dict:
         "source": task.source or task.profile,
         "source_label": SOURCE_LABELS.get(task.source or task.profile, task.source or task.profile),
         "recipe_workflow": task.recipe_workflow,
+        "prompt_tokens": task.prompt_tokens,
+        "completion_tokens": task.completion_tokens,
+        "llm_calls": task.llm_calls,
+        "tokens_by_role": task.tokens_by_role,
     }
+
+
+def _perf_usage(session_ids: list[str]) -> dict:
+    """Tổng token của các lượt ``llm_call`` trong perf của các session."""
+    usage = {"prompt": 0, "completion": 0, "cached": 0, "calls": 0, "by_role": {}}
+    for session_id in session_ids:
+        path = ARTEMIS_DIR / "traces" / session_id / PERF_FILENAME
+        try:
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            if '"llm_call"' not in line:
+                continue
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if event.get("event_name") != "llm_call":
+                continue
+            prompt, completion = int(event.get("input_tokens") or 0), int(event.get("output_tokens") or 0)
+            usage["prompt"] += prompt
+            usage["completion"] += completion
+            usage["cached"] += int(event.get("cached_tokens") or 0)
+            usage["calls"] += 1
+            role = usage["by_role"].setdefault(str(event.get("agent_role") or "khác"),
+                                               {"prompt": 0, "completion": 0, "calls": 0})
+            role["prompt"] += prompt
+            role["completion"] += completion
+            role["calls"] += 1
+    return usage
+
+
+def _task_sessions(task: Task) -> list[str]:
+    sessions = [task.session_id] if task.session_id and task.session_source == "stdout" else []
+    if task.source == "program":
+        # Mỗi bước LLM của chương trình là một lần `artemis run`; log của nó được in với tiền tố "│".
+        for line in _read_log(task).splitlines():
+            if "│" in line:
+                sessions += [m for m in SESSION_RE.findall(line) if m not in sessions]
+    return sessions
+
+
+def _quick_verdict(task: Task) -> tuple[str, str]:
+    """Kết luận chỉ từ file (log + stdout trace), không gọi API — cho task cũ."""
+    log_text = _read_log(task)
+    if task.status == "stopped":
+        return "stopped", "ĐÃ DỪNG"
+    if task.profile == "fixed":
+        passed, failed = re.search(r"\bPASS: ([^\n]+)", log_text), re.search(r"\bFAIL: ([^\n]+)", log_text)
+        if task.status == "success" and passed:
+            return "pass", "ĐẠT – " + passed.group(1)
+        if failed or task.status == "failed":
+            return "fail", "KHÔNG ĐẠT – " + (failed.group(1) if failed else "tiến trình lỗi")
+        return "unverified", "CHƯA XÁC MINH"
+    trace = ""
+    if task.session_id:
+        try:
+            trace = (ARTEMIS_DIR / "traces" / task.session_id / "stdout.log").read_text(
+                encoding="utf-8", errors="replace")
+        except OSError:
+            trace = ""
+    if task.status != "success":
+        return "fail", "KHÔNG ĐẠT"
+    verdict, conclusion, _ = verified_verdict(parse_run_outcome(trace))
+    return verdict, conclusion
+
+
+def finish_tracking(task: Task, snapshot: dict | None, quick: bool = False) -> None:
+    """Chốt số liệu theo dõi của một task đã kết thúc: token, số lượt LLM, kết luận, chi phí."""
+    if task.status == "running":
+        return
+    task.sessions = _task_sessions(task)
+    usage = _perf_usage(task.sessions)
+    compile_role = (task.tokens_by_role or {}).get("compile") or {}
+    if not compile_role and task.source == "program":
+        # Task chạy trước khi có số liệu: đọc lại dòng biên dịch trong log.
+        match = re.search(r"Biên dịch câu lệnh: (\d+) lượt LLM, (\d+) token vào / (\d+) token ra", _read_log(task))
+        if match:
+            compile_role = {"calls": int(match.group(1)), "prompt": int(match.group(2)),
+                            "completion": int(match.group(3))}
+    by_role = dict(usage["by_role"])
+    if compile_role:
+        by_role["compile"] = compile_role
+    prompt, completion, calls = usage["prompt"], usage["completion"], usage["calls"]
+    if not calls and snapshot and (snapshot.get("prompt_tokens") or snapshot.get("completion_tokens")):
+        # Không có perf (model đi qua proxy của console): số của proxy là số đúng.
+        prompt, completion = int(snapshot["prompt_tokens"]), int(snapshot["completion_tokens"])
+        calls = int(snapshot.get("requests") or 0)
+        by_role["proxy"] = {"prompt": prompt, "completion": completion, "calls": calls}
+    prompt += int(compile_role.get("prompt") or 0)
+    completion += int(compile_role.get("completion") or 0)
+    calls += int(compile_role.get("calls") or 0)
+    task.prompt_tokens, task.completion_tokens, task.llm_calls = prompt, completion, calls
+    task.cached_tokens = usage["cached"]
+    task.tokens_by_role = by_role
+    if (prompt or completion) and not task.cost_vnd:
+        task.cost_vnd = round((prompt * budget.price_input + completion * budget.price_output) / 1_000_000, 1)
+        task.cost_estimated = True
+    if quick:
+        task.verdict, task.verdict_text = _quick_verdict(task)
+    else:
+        summary = _task_summary(task)
+        task.verdict, task.verdict_text = summary["verdict"], summary["conclusion"]
+    task.verdict_text = task.verdict_text[:300]
+    task.metrics_done = True
 
 
 SOURCE_LABELS = {
@@ -2007,7 +2165,41 @@ def status(since: int = 0) -> dict:
 
 @edge_route("get", "/api/tasks")
 def tasks(limit: int = 30) -> list[dict]:
-    return runner.history(limit)
+    limit = max(1, min(int(limit), 500))
+    runner.backfill_tracking(limit)
+    items = runner.history(limit)
+    for item in items:
+        item["source_label"] = SOURCE_LABELS.get(item.get("source") or item.get("profile"),
+                                                 item.get("source") or item.get("profile"))
+    return items
+
+
+@edge_route("get", "/api/tasks/stats")
+def task_stats(days: int = 7) -> dict:
+    """Tổng hợp theo ngày: số task, kết luận, token, chi phí, thời gian."""
+    runner.backfill_tracking(500)
+    since = time.time() - max(1, min(int(days), 90)) * 86400
+    rows: dict[str, dict] = {}
+    for item in runner.history(500):
+        if (item.get("started_at") or 0) < since:
+            continue
+        day = datetime.fromtimestamp(item["started_at"]).strftime("%Y-%m-%d")
+        row = rows.setdefault(day, {"day": day, "tasks": 0, "pass": 0, "fail": 0, "unverified": 0, "stopped": 0,
+                                    "running": 0, "prompt_tokens": 0, "completion_tokens": 0, "llm_calls": 0,
+                                    "cost_vnd": 0.0, "seconds": 0.0, "zero_token_tasks": 0})
+        row["tasks"] += 1
+        verdict = item.get("verdict") or ("running" if item.get("status") == "running" else "")
+        if verdict in row:
+            row[verdict] += 1
+        row["prompt_tokens"] += item.get("prompt_tokens") or 0
+        row["completion_tokens"] += item.get("completion_tokens") or 0
+        row["llm_calls"] += item.get("llm_calls") or 0
+        row["cost_vnd"] += item.get("cost_vnd") or 0
+        if item.get("ended_at"):
+            row["seconds"] += item["ended_at"] - item["started_at"]
+        if not (item.get("prompt_tokens") or item.get("completion_tokens")) and item.get("metrics_done"):
+            row["zero_token_tasks"] += 1
+    return {"days": sorted(rows.values(), key=lambda r: r["day"], reverse=True)}
 
 
 @edge_route("get", "/api/tasks/{task_id}/log")

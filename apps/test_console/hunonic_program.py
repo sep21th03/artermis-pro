@@ -438,6 +438,8 @@ class Runner:
         self.inventory: list[dict] | None = None
         self.verified: list[str] = []
         self.agent_steps = 0
+        #: Bước LLM chưa có bằng chứng: không có Checker xác nhận và chưa có bước verify_* sau nó.
+        self.unverified_agent: list[str] = []
 
     def names(self, value: str) -> list[str]:
         """Tên thiết bị thật cho một trường "device": tên tester viết, $biến hoặc $danh_sách."""
@@ -472,20 +474,30 @@ class Runner:
                 getattr(self, "op_" + step["op"])(step)
             except (RuntimeError, ProgramError) as error:
                 raise RuntimeError(f"{label}: {error}") from error
+            if step["op"] in VERIFYING_OPS:
+                self.unverified_agent.clear()  # kết quả của các bước LLM trước đó đã được đo
         source = f"{len(steps) - self.agent_steps} bước Test ID, {self.agent_steps} bước LLM"
-        if self.verified:
+        if self.unverified_agent:
+            done = f" ({'; '.join(self.verified)} ĐẠT)" if self.verified else ""
+            print(f"CHƯA XÁC MINH: bước LLM chưa được kiểm chứng: {' | '.join(self.unverified_agent)}{done} · {source}.")
+        elif self.verified:
             print(f"PASS: {len(self.verified)} kiểm chứng ĐẠT ({'; '.join(self.verified)}) · {source}.")
         else:
             print(f"CHƯA XÁC MINH: chương trình chạy hết ({source}) nhưng không có bước kiểm chứng tất định.")
 
     # Phiên ---------------------------------------------------------------
+    # Các bước dưới đây tự xác minh kết quả trên UI (tài khoản trên Menu, tên nhà trên Home,
+    # trạng thái trên thẻ, màn hình đích) nên được tính là kiểm chứng tất định.
     def op_login(self, step):
-        self.flows.login_account(self.device, str(step["account"]).strip())
+        account = str(step["account"]).strip()
+        self.flows.login_account(self.device, account)
+        self.verified.append(f"đang đăng nhập {account}")
         self.inventory = None
 
     def op_switch_house(self, step):
         house = self.flows.switch_house(self.device, str(step["house"]).strip())
         say(f"Đang ở nhà {house}.")
+        self.verified.append(f"đang ở nhà {house}")
         self.inventory = None
 
     # Thiết bị ------------------------------------------------------------
@@ -511,7 +523,11 @@ class Runner:
 
     def op_set_power(self, step):
         scenarios = self._scenario()
-        self.each(step, lambda one: scenarios.Scenario(self.flows, self.device).prepare(one["device"], one["state"]))
+        def one_device(one):
+            scenarios.Scenario(self.flows, self.device).prepare(one["device"], one["state"])
+            self.verified.append(f"{one['device']} đang {one['state']}")
+
+        self.each(step, one_device)
 
     def op_expect_state(self, step):
         self.each(step, self._expect_one)
@@ -526,6 +542,12 @@ class Runner:
 
     def op_open(self, step):
         workflow = step["workflow"]
+        self._open(workflow, step)
+        if workflow in self.flows.TAB_WORKFLOWS or workflow in self.flows.MENU_WORKFLOWS \
+                or self.flows.recipes().verified_recipe(workflow):
+            self.verified.append(f"đã mở {workflow}")
+
+    def _open(self, workflow, step):
         recipes = self.flows.recipes()
         recipe = recipes.verified_recipe(workflow)
         if recipe:
@@ -663,5 +685,11 @@ class Runner:
                                   for l in tail)
         if failed:
             raise ProgramError(f"agent LLM không hoàn thành bước (mã thoát {code}).")
+        checked = next((m for line in tail for m in [re.search(
+            r"tests\(passed=(\d+), failed=0, inconclusive=0", line)] if m), None)
+        if checked and int(checked.group(1)) > 0:
+            self.verified.append(f"Checker xác minh {checked.group(1)} tiêu chí của bước LLM")
+        else:
+            self.unverified_agent.append(goal[:120])
         self._home()
 

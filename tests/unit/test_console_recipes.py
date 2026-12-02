@@ -223,3 +223,60 @@ def test_failed_compilation_falls_back_to_the_lexical_router(runner_env, recipe_
                         lambda goal: {"ok": False, "errors": ["x"], "usage": {}, "program": None})
     task = runner.start(fixed("bật Đèn bếp"))
     assert task.source == "python" and captured["cmd"][-3:] == ["device.toggle_power", "bật", "Đèn bếp"]
+
+
+# ── Lịch sử chạy: token, kết luận, thống kê ──────────────────────────────
+def _perf(root: Path, session: str, *calls) -> None:
+    folder = root / "traces" / session
+    folder.mkdir(parents=True)
+    lines = [json.dumps({"event_name": "llm_call", "agent_role": role, "input_tokens": i, "output_tokens": o,
+                         "cached_tokens": c}) for role, i, o, c in calls]
+    lines.append(json.dumps({"event_name": "tool_call"}))
+    (folder / console_server.PERF_FILENAME).write_text("\n".join(lines), encoding="utf-8")
+
+
+def test_program_task_counts_compile_and_every_llm_step(runner_env, monkeypatch, tmp_path):
+    runner, _ = runner_env
+    monkeypatch.setattr(console_server, "ARTEMIS_DIR", tmp_path)
+    s1, s2 = "11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222"
+    _perf(tmp_path, s1, ("planner", 4000, 300, 1000), ("operator", 9000, 200, 0))
+    _perf(tmp_path, s2, ("operator", 8000, 100, 0))
+    log = tmp_path / "t.log"
+    log.write_text(f"🧭 Biên dịch câu lệnh: 1 lượt LLM, 1700 token vào / 50 token ra → 3 bước\n"
+                   f"  │ Session started: {s1}\n  │ Session started: {s2}\n"
+                   "PASS: 2 kiểm chứng ĐẠT (x) · 2 bước Test ID, 2 bước LLM.\n", encoding="utf-8")
+    task = console_server.Task(id="t1", goal="g", profile="fixed", package="p", serial="s", test_name="n",
+                               status="success", source="program", log_path=str(log), ended_at=1.0)
+    console_server.finish_tracking(task, {"prompt_tokens": 0, "completion_tokens": 0}, quick=True)
+    assert task.sessions == [s1, s2]
+    assert (task.prompt_tokens, task.completion_tokens, task.llm_calls) == (22700, 650, 4)
+    assert task.cached_tokens == 1000 and task.tokens_by_role["operator"]["calls"] == 2
+    assert task.tokens_by_role["compile"]["prompt"] == 1700
+    assert task.verdict == "pass" and task.cost_estimated and task.cost_vnd > 0
+
+
+def test_proxy_counts_are_used_when_there_is_no_perf(runner_env, monkeypatch, tmp_path):
+    monkeypatch.setattr(console_server, "ARTEMIS_DIR", tmp_path)
+    log = tmp_path / "t.log"
+    log.write_text("", encoding="utf-8")
+    task = console_server.Task(id="t2", goal="g", profile="flash", package="p", serial="s", test_name="n",
+                               status="stopped", log_path=str(log), cost_vnd=12.0, ended_at=1.0)
+    console_server.finish_tracking(task, {"prompt_tokens": 5000, "completion_tokens": 400, "requests": 3}, quick=True)
+    assert (task.prompt_tokens, task.completion_tokens, task.llm_calls) == (5000, 400, 3)
+    assert task.verdict == "stopped" and not task.cost_estimated and task.cost_vnd == 12.0
+
+
+def test_history_api_backfills_and_aggregates(runner_env, monkeypatch, tmp_path):
+    runner, _ = runner_env
+    monkeypatch.setattr(console_server, "ARTEMIS_DIR", tmp_path)
+    log = tmp_path / "x.log"
+    log.write_text("PASS: recipe a: 2 bước\n", encoding="utf-8")
+    import time as _time
+    runner._tasks = [console_server.Task(id="a", goal="g", profile="fixed", package="p", serial="s", test_name="n",
+                                         status="success", source="recipe", log_path=str(log),
+                                         started_at=_time.time() - 60, ended_at=_time.time())]
+    items = console_server.tasks(limit=10)
+    assert items[0]["verdict"] == "pass" and items[0]["metrics_done"]
+    assert items[0]["source_label"].startswith("Recipe Test ID")
+    day = console_server.task_stats(days=1)["days"][0]
+    assert day["tasks"] == 1 and day["pass"] == 1 and day["zero_token_tasks"] == 1

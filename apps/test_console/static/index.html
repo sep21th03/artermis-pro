@@ -74,6 +74,14 @@
   .pill.success{background:#e7f8ef;color:#0f7a3d}
   .pill.failed{background:#fdecec;color:#c62a2f}
   .pill.stopped{background:#eef2f7;color:#475569}
+  .pill.pass{background:#e7f8ef;color:#0f7a3d}
+  .pill.fail{background:#fdecec;color:#c62a2f}
+  .pill.unverified{background:#fff4e5;color:#b45309}
+  .hstats{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+  .hstat{background:#f6f8fb;border-radius:10px;padding:8px 12px;min-width:110px}
+  .hstat b{display:block;font-size:16px}
+  .hstat span{font-size:11.5px;color:#64748b}
+  .tok{font-variant-numeric:tabular-nums;white-space:nowrap}
   .screen-pane{flex:1;display:flex;align-items:center;justify-content:center;background:
     radial-gradient(circle at 30% 20%,#eef4ff,transparent 45%),#0f172a;padding:18px;min-height:0}
   .phone{position:relative;height:clamp(420px,62vh,620px);aspect-ratio:9/19.5;max-width:100%;background:#111;border-radius:22px;
@@ -525,8 +533,16 @@
 
   <section class="card history">
     <div class="card-head"><h2>Lịch sử chạy</h2><span class="spacer"></span>
+      <select id="historyFilter" class="btn small" title="Lọc">
+        <option value="">Tất cả</option><option value="pass">ĐẠT</option><option value="fail">KHÔNG ĐẠT</option>
+        <option value="unverified">CHƯA XÁC MINH</option><option value="stopped">ĐÃ DỪNG</option>
+      </select>
+      <select id="historyLimit" class="btn small" title="Số task">
+        <option>20</option><option>50</option><option>100</option>
+      </select>
       <button class="btn small" id="btnHistory">↻ Tải lại</button>
     </div>
+    <div id="historyStats" class="hstats"></div>
     <div id="historyBody"><div class="empty">Chưa có lần chạy nào.</div></div>
   </section>
 </div>
@@ -1112,6 +1128,9 @@ function renderResult(summary){
   const icons = {pass: '✅', fail: '❌', stopped: '⏹', running: '⏳', unverified: '⚠️'};
   const cardClass = verdict === 'running' ? 'stopped' : verdict;
   const meta = `${summary.steps_count || 0} bước · ${fmtDuration((summary.duration_seconds || 0) * 1000)} · ${Math.round(summary.cost_vnd || 0)}đ`
+    + ((summary.prompt_tokens || summary.completion_tokens)
+      ? ` · ${summary.llm_calls || 0} lượt LLM, ${fmtTokens(summary.prompt_tokens)} token vào / ${fmtTokens(summary.completion_tokens)} ra`
+      : ' · 0 token')
     + (summary.source_label ? ` · Nguồn: ${summary.source_label}` : '');
   const issues = (summary.issues || []).filter(Boolean);
   const chips = (summary.highlights || []).filter(Boolean);
@@ -1613,27 +1632,55 @@ function truncate(text, n){
   return value.length > n ? value.slice(0, n - 1) + '…' : value;
 }
 
+const VERDICT_LABEL = {pass:'ĐẠT', fail:'KHÔNG ĐẠT', unverified:'CHƯA XÁC MINH', stopped:'ĐÃ DỪNG'};
+function fmtTokens(n){
+  n = n || 0;
+  return n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
+}
+function tokenTitle(t){
+  const roles = t.tokens_by_role || {};
+  const lines = Object.keys(roles).map(r => r + ': ' + (roles[r].calls || 0) + ' lượt, '
+    + (roles[r].prompt || 0) + ' vào / ' + (roles[r].completion || 0) + ' ra');
+  if(t.cached_tokens) lines.push('cache: ' + t.cached_tokens + ' token vào');
+  if(t.sessions && t.sessions.length) lines.push('session: ' + t.sessions.join(', '));
+  return lines.join('\n') || 'Không có lượt LLM';
+}
 async function loadHistory(){
   try{
-    const items = await api('/api/tasks?limit=20');
+    const limit = Number(($('historyLimit') || {}).value || 20);
+    const filter = ($('historyFilter') || {}).value || '';
+    const all = await api('/api/tasks?limit=' + limit);
+    renderHistoryStats(all);
+    const items = filter ? all.filter(t => (t.verdict || '') === filter) : all;
     if(!items.length){
-      $('historyBody').innerHTML = '<div class="empty">Chưa có lần chạy nào.</div>';
+      $('historyBody').innerHTML = '<div class="empty">' + (all.length ? 'Không có task nào khớp bộ lọc.' : 'Chưa có lần chạy nào.') + '</div>';
       return;
     }
     const rows = items.map(t => {
       const duration = t.ended_at ? fmtDuration((t.ended_at - t.started_at) * 1000) : '—';
+      const verdict = t.status === 'running' ? '<span class="pill running">Đang chạy</span>'
+        : t.verdict ? '<span class="pill ' + esc(t.verdict) + '" title="' + esc(t.verdict_text || '') + '">' + esc(VERDICT_LABEL[t.verdict] || t.verdict) + '</span>'
+        : '<span class="pill ' + esc(t.status) + '">' + esc(STATUS_LABEL[t.status] || t.status) + '</span>';
+      const tokens = (t.prompt_tokens || t.completion_tokens)
+        ? fmtTokens(t.prompt_tokens) + ' / ' + fmtTokens(t.completion_tokens) + '<div class="muted" style="font-size:11px">' + (t.llm_calls || 0) + ' lượt LLM</div>'
+        : (t.metrics_done ? '<span class="muted">0</span>' : '—');
+      const cost = (t.cost_vnd ? Math.round(t.cost_vnd) + 'đ' : '0đ') + (t.cost_estimated ? '<span class="muted" title="Ước tính từ token theo bảng giá">*</span>' : '');
+      const detail = [t.workflow && t.workflow !== 'program' ? t.workflow : '',
+        t.program_steps ? t.program_steps + ' bước' : '', t.serial || ''].filter(Boolean).join(' · ');
       return '<tr data-id="' + esc(t.id) + '" data-name="' + esc(t.test_name) + '" style="cursor:pointer">' +
-        '<td class="muted">' + esc(fmtTime(t.started_at)) + '</td>' +
+        '<td class="muted">' + esc(fmtTime(t.started_at)) + '<div style="font-size:11px">#' + esc(t.id) + '</div></td>' +
         '<td><b>' + esc(t.test_name) + '</b><div class="muted" style="font-size:11.5px">' + esc(truncate(t.goal, 90)) + '</div></td>' +
-        '<td>' + esc((t.profile || '').toUpperCase()) + '</td>' +
-        '<td><span class="pill ' + esc(t.status) + '">' + esc(STATUS_LABEL[t.status] || t.status) + '</span></td>' +
+        '<td>' + esc(t.source_label || (t.profile || '').toUpperCase()) + (detail ? '<div class="muted" style="font-size:11px">' + esc(detail) + '</div>' : '') + '</td>' +
+        '<td>' + verdict + '</td>' +
         '<td class="muted">' + esc(duration) + '</td>' +
+        '<td class="tok" title="' + esc(tokenTitle(t)) + '">' + tokens + '</td>' +
+        '<td class="tok">' + cost + '</td>' +
         '<td><button class="btn small">Xem kết quả</button></td></tr>';
     }).join('');
     $('historyBody').innerHTML =
-      '<table><thead><tr><th>Thời gian</th><th>Test / mục tiêu</th><th>Chế độ</th>'
-      + '<th title="Tiến trình chạy, không phải kết quả kiểm chứng — bấm Xem kết quả để có verdict">Tiến trình</th>'
-      + '<th>Thời lượng</th><th></th></tr></thead><tbody>' +
+      '<table><thead><tr><th>Thời gian</th><th>Test / mục tiêu</th><th>Nguồn chạy</th>'
+      + '<th title="Kết luận đã chốt khi task kết thúc">Kết quả</th>'
+      + '<th>Thời lượng</th><th title="Token vào / ra (di chuột để xem theo vai trò)">Token</th><th>Chi phí</th><th></th></tr></thead><tbody>' +
       rows + '</tbody></table>';
     $('historyBody').querySelectorAll('tbody tr').forEach(row => {
       row.onclick = () => viewTask(row.dataset.id);
@@ -1641,6 +1688,24 @@ async function loadHistory(){
   }catch(e){
     $('historyBody').innerHTML = '<div class="empty">Không tải được lịch sử: ' + esc(e.message) + '</div>';
   }
+}
+
+function renderHistoryStats(items){
+  const done = items.filter(t => t.status !== 'running');
+  const count = v => done.filter(t => t.verdict === v).length;
+  const sum = k => items.reduce((a, t) => a + (t[k] || 0), 0);
+  const seconds = done.reduce((a, t) => a + (t.ended_at ? t.ended_at - t.started_at : 0), 0);
+  const zero = done.filter(t => t.metrics_done && !t.prompt_tokens && !t.completion_tokens).length;
+  const rate = done.length ? Math.round(100 * count('pass') / done.length) : 0;
+  const box = (value, label, title) => '<div class="hstat" title="' + esc(title || '') + '"><b>' + value + '</b><span>' + label + '</span></div>';
+  $('historyStats').innerHTML =
+    box(items.length, 'task (' + done.length + ' đã xong)') +
+    box(rate + '%', 'ĐẠT · ' + count('pass') + '/' + count('fail') + '/' + count('unverified'), 'ĐẠT / KHÔNG ĐẠT / CHƯA XÁC MINH') +
+    box(fmtTokens(sum('prompt_tokens')) + ' / ' + fmtTokens(sum('completion_tokens')), 'token vào / ra') +
+    box(sum('llm_calls'), 'lượt LLM') +
+    box(Math.round(sum('cost_vnd')) + 'đ', 'chi phí') +
+    box(zero, 'task 0 token', 'Chạy hết bằng Test ID') +
+    box(fmtDuration(done.length ? seconds * 1000 / done.length : 0), 'thời lượng TB');
 }
 
 async function showTaskLog(id, name){
@@ -2135,6 +2200,8 @@ function renderKbLogs(rows){
 function bindEvents(){
   $('btnRefresh').onclick = async () => { await loadHealth(); toast('Đã làm mới thiết bị'); };
   $('btnHistory').onclick = loadHistory;
+  $('historyFilter').onchange = loadHistory;
+  $('historyLimit').onchange = loadHistory;
   $('btnRun').onclick = runTask;
   $('btnStop').onclick = stopTask;
   $('btnLlmTest').onclick = testLlm;
