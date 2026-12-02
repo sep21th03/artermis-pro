@@ -188,6 +188,7 @@ class Device:
 def runner(monkeypatch, catalog):
     flows = Flows()
     monkeypatch.setattr(program, "scan_inventory", lambda f, d: list(INVENTORY))
+    monkeypatch.setattr(program.Runner, "_cloud_index", lambda self: {})  # không gọi API thật trong test
     return program.Runner(flows, Device(), "SERIAL", catalog), flows
 
 

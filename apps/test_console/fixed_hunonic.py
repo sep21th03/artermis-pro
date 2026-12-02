@@ -606,6 +606,30 @@ def _menu_shows_account(device, account, swipes=4):
     return any(map(labeled(account), device.nodes()))
 
 
+def current_account(device):
+    """Số điện thoại/email của tài khoản đang đăng nhập (đầu tab Menu)."""
+    select_tab(device, "home-menu-tab")
+    for _ in range(3):
+        for node in device.nodes():
+            text = node.get("text", "").strip()
+            if re.fullmatch(r"\+?\d{3,12}|[^@\s]+@[^@\s]+", text):
+                return text
+        width, height = map(int, re.search(r"(\d+)x(\d+)", device.run("shell", "wm", "size").splitlines()[-1]).groups())
+        device.run("shell", "input", "swipe", str(width // 2), str(height // 3), str(width // 2), str(height * 4 // 5), "300")
+    raise RuntimeError("Không đọc được tài khoản đang đăng nhập trên Menu.")
+
+
+def current_house(device):
+    """Tên nhà đang mở (góc trên trái Trang chủ)."""
+    select_tab(device, "home-tab")
+    texts = [n for n in device.nodes() if n.get("text", "").strip()
+             and ord(n.get("text").strip()[0]) < 0xE000]
+    texts.sort(key=lambda n: tuple(map(int, re.findall(r"\d+", n.get("bounds", "")))[1::-1]))
+    if not texts:
+        raise RuntimeError("Không đọc được tên nhà trên Trang chủ.")
+    return texts[0].get("text").strip()
+
+
 def login_account(device, account, house=""):
     """Đảm bảo app đang đăng nhập đúng ``account`` (chọn từ danh sách tài khoản đã lưu)."""
     device.run("shell", "am", "start", "-n", f"{PACKAGE}/.MainActivity")

@@ -2,8 +2,33 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Tạo ngữ cảnh Chạy tự động (ngữ cảnh điều kiện) bằng Test ID, 0 token, chạy được trên APK không có
+  testID.** `apps/test_console/scene_auto.py` + op `create_scene_auto` / `delete_scene_auto` của chương
+  trình test. Nút được nhận theo chữ, icon font và vị trí (nút "+" cùng hàng với "Điều kiện"/"Hành động",
+  dòng "tên : trạng thái" theo toạ độ của dấu ":"); có testID thì dùng testID trước. **Thiết bị được chọn
+  trong chính màn "Chọn điều kiện"/"Chọn hành động"** — danh sách đã qua bộ lọc của app
+  (`ListRoomSelect.handleDeviceTypeCollection`: quyền, `type`, `data_extra`, firmware, Dali group…) nên
+  không phải dựng lại bộ lọc đó; loại thiết bị lấy từ danh sách thiết bị của nhà qua API app-support
+  (`HUNONIC_SUPPORT_ACCOUNT`/`HUNONIC_SUPPORT_PASSWORD` trong `.env`, khách hàng = tài khoản đang đăng nhập,
+  nhà = nhà đang mở) và danh mục root_type. Trạng thái chọn bằng cách chạm tới khi nhãn đúng (chưa chọn →
+  Bật → Tắt). Kiểm chứng: màn sửa hiện đúng điều kiện/hành động, và sau khi lưu "Chạy tự động (n+1)" có
+  ngữ cảnh mới; cảnh báo "chỉ chạy khi các thiết bị có Internet" (thiết bị khác loại ⇒ lưu server) được ghi
+  vào kết quả. Lỗi giữa chừng thì thoát trình sửa không lưu. Đo trên máy thật (nhà Mesh 1, "khi công tắc
+  wifi bật thì tắt công tắc mesh"): chọn Wifi 1 + lux2_1, tạo, xác minh, xoá — ĐẠT trong 66–69s, 0 lượt LLM,
+  cả khi bỏ hết testID gốc (`ARTEMIS_TESTID_MODE=virtual`). Trước đó cùng câu lệnh giao cho LLM: 150–377s,
+  240–640k token, không lần nào đúng.
+- `pick_device` lấy kho thiết bị từ API khi có (không phải đi qua các phòng); quét thẻ chỉ còn là đường lùi.
+  Ứng viên cùng hạng được xếp sau nếu có nhóm phụ ngoài thứ được hỏi (vd "Nhóm mặc định" = Dali/Driver LED
+  khi hỏi "công tắc mesh").
+- Bước đo phản ứng (`verify_reaction`) với thiết bị mất kết nối báo CHƯA XÁC MINH kèm lý do thay vì chạy
+  rồi thất bại; bước LLM có Checker chấm `failed>0` là KHÔNG ĐẠT.
+
 ### Fixed
 
+- testID ảo chỉ nhận theo chữ khi mục có chữ (icon "+" dùng chung từng bị gắn nhầm thành `alarm-add` /
+  `house-management-header`); icon dùng cho nhiều nút được coi như chữ chung chung.
 - **Đăng nhập báo "Không tìm thấy tab Menu sau đăng nhập" (task `task_0212_1059`).** App đang đăng nhập
   0972842548 nên flow đăng xuất để vào 0999 (đúng), nhưng sau khi bấm Đăng nhập app quay vòng tải hơn
   12s rồi hiện hộp thoại *Nhà "Mesh 1" ở gần vị trí hiện tại…* che thanh tab. Nay chờ màn chính theo

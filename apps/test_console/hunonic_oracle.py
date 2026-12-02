@@ -206,6 +206,9 @@ class CloudDevice:
     topicpub: str
     home_name: str = ""
     room_name: str = ""
+    home_id: str = ""
+    root_type: str = ""
+    online: bool | None = None
     netkey: str = ""
     appkey: str = ""
     value: str = ""
@@ -217,7 +220,7 @@ class CloudDevice:
         return "sim" if "/swsim/" in self.topicsub else "wifi"
 
     @classmethod
-    def from_api(cls, raw: dict, room: dict) -> CloudDevice:
+    def from_api(cls, raw: dict, room: dict, home: dict | None = None) -> CloudDevice:
         keys: dict = {}
         for info in (raw.get("gateway_child_info"), raw.get("gateway_info")):
             if isinstance(info, dict) and isinstance(info.get("value"), str):
@@ -232,7 +235,11 @@ class CloudDevice:
             id=text("id"), name=text("name").strip(), type=text("type"), root_id=text("root_id"),
             index_in_root=text("index_in_root"), num_device=text("num_device"),
             topicsub=text("topicsub"), topicpub=text("topicpub"),
-            home_name=str(room.get("home_name") or ""), room_name=str(room.get("name") or ""),
+            home_name=str((home or {}).get("name") or room.get("home_name") or ""),
+            room_name=str(room.get("name") or ""), home_id=str((home or {}).get("id") or room.get("home_id") or ""),
+            root_type=text("root_type"),
+            online=None if raw.get("active") is None and raw.get("state") is None else
+            str(raw.get("state", raw.get("active"))) in {"1", "true", "True"},
             netkey=str(keys.get("netkey") or ""), appkey=str(keys.get("appkey") or ""), value=text("value"),
         )
 
@@ -273,7 +280,7 @@ class HunonicCloud:
             if not any(room.get("devices") for room in home.get("rooms") or []):
                 home = next((h for h in self._homes(str(home.get("id"))) if str(h.get("id")) == str(home.get("id"))), home)
             for room in home.get("rooms") or []:
-                found += [CloudDevice.from_api(raw, room) for raw in room.get("devices") or []]
+                found += [CloudDevice.from_api(raw, room, home) for raw in room.get("devices") or []]
         return found
 
     def find(self, name: str, home: str = "") -> CloudDevice:

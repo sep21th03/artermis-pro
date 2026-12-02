@@ -52,11 +52,16 @@ OPS: dict[str, tuple[set[str], set[str]]] = {
     "verify_scene_press": ({"scene", "device", "state"}, set()),
     "verify_reaction": ({"trigger", "trigger_state", "device", "state"}, {"within_s"}),
     "agent": ({"goal"}, {"uses", "workflow"}),
+    "create_scene_auto": ({"conditions", "actions"}, {"name"}),
+    "delete_scene_auto": ({"name"}, set()),
 }
 DEVICE_FIELDS = {"device", "trigger"}
 WHERE_KEYS = {"kind", "type", "connectivity", "name", "name_contains", "root_type", "capability"}
 #: Bước tự đo kết quả bằng nguồn tất định (Lịch sử / MQTT / cây UI).
-VERIFYING_OPS = {"expect_state", "verify_timer_fire", "verify_scene_press", "verify_reaction"}
+VERIFYING_OPS = {"expect_state", "verify_timer_fire", "verify_scene_press", "verify_reaction", "create_scene_auto",
+                 "delete_scene_auto"}
+#: Phần tử của conditions/actions trong create_scene_auto.
+SCENE_PART_KEYS = {"as", "device", "where", "state", "not"}
 
 
 class ProgramError(RuntimeError):
@@ -224,7 +229,13 @@ def pick(inventory: list[dict], catalog: Catalog, where: dict, exclude: set[str]
     # Đúng loại trước (thiết bị đóng được nhiều vai trò hẹn giờ/ngữ cảnh nhất — công tắc thật
     # hơn bộ đa năng), online sau: thiết bị mất kết nối vẫn tạo/lưu server được, chỉ bước đo
     # kết quả thật mới cần online.
-    candidates.sort(key=lambda card: (-roles(card), not card["online"]))
+    def extra_groups(card):
+        # Nhóm ngoài thứ được hỏi (vd Driver LED/Dali của "Nhóm mặc định" khi hỏi "công tắc mesh").
+        entry = catalog.entry(card["root_type"]) or {}
+        plain = {where.get("kind"), "isTypeSwitch", "isDeviceLan", "isDeviceSwitchLan"}
+        return len(set(entry.get("groups") or []) - plain)
+
+    candidates.sort(key=lambda card: (-roles(card), extra_groups(card), not card["online"]))
     online = [card for card in candidates if card["online"]]
     pool = online if prefer_online and online else candidates
     if not pool:
@@ -328,6 +339,29 @@ def validation_errors(program: Any) -> list[str]:
                 if other.lstrip("$") not in declared:
                     errors.append(f"{where}: not dùng biến chưa khai báo {other}")
             declared.add(name)
+        if step["op"] == "create_scene_auto":
+            for part in ("conditions", "actions"):
+                items = step.get(part)
+                if not isinstance(items, list) or not items:
+                    errors.append(f"{where}: {part} phải là danh sách khác rỗng")
+                    continue
+                for index, item in enumerate(items, 1):
+                    label = f"{where}.{part}[{index}]"
+                    if not isinstance(item, dict) or set(item) - SCENE_PART_KEYS:
+                        errors.append(f"{label}: chỉ nhận {sorted(SCENE_PART_KEYS)}")
+                        continue
+                    if item.get("state") not in STATES:
+                        errors.append(f"{label}: state phải là bật/tắt")
+                    if bool(item.get("device")) == bool(item.get("where")):
+                        errors.append(f"{label}: cần đúng một trong device hoặc where")
+                    cond = item.get("where") or {}
+                    if cond and (not isinstance(cond, dict) or set(cond) - WHERE_KEYS):
+                        errors.append(f"{label}: where chỉ nhận {sorted(WHERE_KEYS)}")
+                    for var in _VAR.findall(str(item.get("device", ""))):
+                        if var not in declared:
+                            errors.append(f"{label}: biến ${var} dùng trước khi khai báo")
+                    if item.get("as"):
+                        declared.add(str(item["as"]).lstrip("$"))
         for key, value in step.items():
             for var in _VAR.findall(value if isinstance(value, str) else ""):
                 if var not in declared:
@@ -366,6 +400,17 @@ def normalize(program: Any) -> Any:
             value = step.get(key)
             if isinstance(value, str) and value.strip() in declared:
                 step[key] = "$" + value.strip()
+        if step.get("op") == "create_scene_auto":
+            for part in ("conditions", "actions"):
+                for item in step.get(part) or []:
+                    if isinstance(item, dict):
+                        if isinstance(item.get("state"), str):
+                            item["state"] = _STATE_WORDS.get(item["state"].strip().casefold(), item["state"])
+                        if isinstance(item.get("device"), str) and item["device"].strip() in declared:
+                            item["device"] = "$" + item["device"].strip()
+                        if isinstance(item.get("as"), str):
+                            item["as"] = item["as"].lstrip("$")
+                            declared.add(item["as"])
         if step.get("op") == "pick_device" and isinstance(step.get("as"), str):
             step["as"] = step["as"].lstrip("$")
             step["not"] = [str(v).lstrip("$") for v in step.get("not") or []] or step.pop("not", None) or []
@@ -389,10 +434,12 @@ Các op (giá trị "device"/"trigger" là tên thiết bị đúng như tester 
 - verify_timer_fire {device, action, storage?}: tự tạo hẹn giờ ở phút tới, chờ, đo thiết bị đổi trạng thái đúng giờ (±10s), rồi xoá hẹn giờ.
 - verify_scene_press {scene, device, state}: chạy ngữ cảnh chạy-khi-ấn có tên scene, đo device chuyển state trong 5s.
 - verify_reaction {trigger, trigger_state, device, state, within_s?}: đổi trigger sang trigger_state, đo device chuyển state trong within_s giây (mặc định 5). Dùng để kiểm ngữ cảnh tự động.
+- create_scene_auto {name?, conditions:[part], actions:[part]}: TẠO ngữ cảnh **Chạy tự động** (ngữ cảnh điều kiện) bằng Test ID, 0 token. part = {state: bật|tắt, device: "<tên tester viết>"|"$biến"} hoặc {state, where: {...như pick_device}, as?: "<tên biến>", not?: [biến]} — thiết bị mô tả theo loại thì dùng where (hệ thống tự chọn trong màn chọn thiết bị của ngữ cảnh, đã lọc đúng vai trò); as để bước sau dùng lại. name: tên ASCII nếu tester nêu, không thì bỏ trống. Không dùng pick_device hay agent cho việc này: thiết bị tester nêu tên thì ghi thẳng device: "<tên>" (kèm as nếu bước sau cần), thiết bị nêu theo loại thì dùng where.
+- delete_scene_auto {name}: xoá ngữ cảnh chạy tự động theo tên.
 - agent {goal, uses?, workflow?}: mọi thao tác chưa có op riêng (tạo/sửa/xoá ngữ cảnh, cài đặt thiết bị, chia sẻ, phòng...). goal là chỉ dẫn tiếng Việt ngắn, cụ thể, dùng $biến cho thiết bị; uses liệt kê biến dùng trong goal; workflow là id workflow KB khớp nhất (danh sách bên dưới) để agent nhận các bước chuẩn.
 
 Thuật ngữ của app:
-- "ngữ cảnh điều kiện" / "ngữ cảnh tự động" / "auto" / "tự động hoá" = ngữ cảnh **Chạy tự động** (tab Ngữ cảnh → Chạy tự động), workflow scene.create_automation.
+- "ngữ cảnh điều kiện" / "ngữ cảnh tự động" / "auto" / "tự động hoá" = ngữ cảnh **Chạy tự động** (tab Ngữ cảnh → Chạy tự động) → op create_scene_auto.
 - "ngữ cảnh chạy khi ấn" / "kịch bản bấm" = ngữ cảnh **Chạy khi ấn**.
 - "vào ngữ cảnh ... với điều kiện A và hành động B", "làm ngữ cảnh ...", "thêm ngữ cảnh ..." = TẠO ngữ cảnh mới với A, B (không phải tìm ngữ cảnh có sẵn).
 - "mesh" / "LAN" = connectivity lan. "công tắc ..." = thêm where.type "công tắc" để không chọn nhầm thiết bị khác cùng nhóm (bộ đa năng, aptomat).
@@ -412,15 +459,16 @@ Luật:
 5. Chỉ trả về một object JSON {"steps": [...]}, không giải thích."""
 
 EXAMPLE = {
-    "goal": "đăng nhập 0999, sang nhà Test, tạo ngữ cảnh tự động khi cảm biến cửa mở thì bật đèn wifi",
+    "goal": "đăng nhập 0999, sang nhà Test, tạo ngữ cảnh tự động khi công tắc mesh bật thì bật công tắc wifi",
     "program": {"steps": [
         {"op": "login", "account": "0999"},
         {"op": "switch_house", "house": "Test"},
-        {"op": "pick_device", "as": "door", "where": {"kind": "isTypeDSensor", "capability": "auto_condition"}},
-        {"op": "pick_device", "as": "light", "where": {"kind": "isTypeSwitch", "connectivity": "wifi",
-                                                        "capability": "auto_action"}, "not": ["door"]},
-        {"op": "agent", "goal": "Tạo ngữ cảnh tự động: điều kiện $door mở, hành động bật $light, lưu lại.",
-         "uses": ["door", "light"], "workflow": "scene.create_automation"},
+        {"op": "create_scene_auto",
+         "conditions": [{"as": "trigger", "state": "bật",
+                         "where": {"type": "công tắc", "connectivity": "lan", "capability": "auto_condition"}}],
+         "actions": [{"as": "light", "state": "bật", "not": ["trigger"],
+                      "where": {"type": "công tắc", "connectivity": "wifi", "capability": "auto_action"}}]},
+        {"op": "verify_reaction", "trigger": "$trigger", "trigger_state": "bật", "device": "$light", "state": "bật"},
     ]},
 }
 
@@ -566,29 +614,147 @@ class Runner:
     def op_login(self, step):
         account = str(step["account"]).strip()
         self.flows.login_account(self.device, account, getattr(self, "target_house", ""))
+        self.account, self._cloud = account, None
         self.verified.append(f"đang đăng nhập {account}")
         self.inventory = None
 
     def op_switch_house(self, step):
         house = self.flows.switch_house(self.device, str(step["house"]).strip())
         say(f"Đang ở nhà {house}.")
+        self.house, self._cloud = house, None
         self.verified.append(f"đang ở nhà {house}")
         self.inventory = None
 
     # Thiết bị ------------------------------------------------------------
+    def _api_inventory(self) -> list[dict] | None:
+        """Kho thiết bị từ danh sách API của nhà đang mở (không cần đi qua các phòng)."""
+        index = self._cloud_index()
+        if not index:
+            return None
+        cards = []
+        for devices in index.values():
+            for device in devices:
+                entry = self.catalog.entry(device.root_type) or {}
+                cards.append({"id": device.id, "name": device.name, "root_type": device.root_type,
+                              "connectivity": entry.get("connectivity") or ("lan" if device.mode == "mesh" else device.mode),
+                              "online": device.online is not False, "status": "", "state": "",
+                              "room": device.room_name})
+        return cards
+
     def op_pick_device(self, step):
         if self.inventory is None:
-            self.inventory = scan_inventory(self.flows, self.device)
-            with_meta = sum(1 for card in self.inventory if card["root_type"])
-            say(f"Kho thiết bị: {len(self.inventory)} thẻ ({with_meta} có loại thiết bị).")
-            if self.inventory and not with_meta:
-                say("⚠ APK chưa có nút device-type-*: chỉ chọn được theo tên.")
+            self.inventory = self._api_inventory()
+            if self.inventory is not None:
+                say(f"Kho thiết bị (API): {len(self.inventory)} thiết bị.")
+            else:
+                self.inventory = scan_inventory(self.flows, self.device)
+                with_meta = sum(1 for card in self.inventory if card["root_type"])
+                say(f"Kho thiết bị (quét thẻ): {len(self.inventory)} thẻ ({with_meta} có loại thiết bị).")
         exclude = {self.vars[v.lstrip("$")]["id"] for v in step.get("not") or [] if v.lstrip("$") in self.vars}
         prefer_online = step.get("prefer_online", step["as"] in getattr(self, "needs_online", set()))
         card, reason = pick(self.inventory, self.catalog, step["where"], exclude,
                             prefer_online, bool(step.get("all")))
         self.vars[step["as"]] = card
         say(f"Gán ${step['as']} = {reason}")
+
+    # Ngữ cảnh chạy tự động -------------------------------------------------
+    def _scene_auto(self):
+        try:
+            import scene_auto
+        except ImportError:
+            from apps.test_console import scene_auto
+        return scene_auto
+
+    def _cloud_index(self) -> dict[str, list]:
+        """Tên (đã gấp dấu) → thiết bị cloud của **nhà đang mở**; {} nếu không có API."""
+        if getattr(self, "_cloud", None) is not None:
+            return self._cloud
+        self._cloud = {}
+        try:
+            try:
+                import hunonic_oracle as oracle
+            except ImportError:
+                from apps.test_console import hunonic_oracle as oracle
+            account = getattr(self, "account", "") or self.flows.current_account(self.device)
+            house = getattr(self, "house", "") or self.flows.current_house(self.device)
+            cloud = oracle.HunonicCloud(oracle.OracleConfig.from_env(account))
+            devices = [d for d in cloud.devices() if _fold(d.home_name) == _fold(house)]
+            for device in devices:
+                self._cloud.setdefault(_fold(device.name), []).append(device)
+            say(f"Danh sách thiết bị (API) của {account} · nhà {house}: {len(devices)} thiết bị.")
+        except Exception as error:  # noqa: BLE001 - thiếu API thì chỉ chọn được theo tên
+            say(f"⚠ Không lấy được danh sách thiết bị qua API ({str(error)[:160]}): chỉ chọn được theo tên.")
+        return self._cloud
+
+    def _classify(self, name: str) -> dict:
+        matches = self._cloud_index().get(_fold(name), [])
+        kinds = {(d.root_type, d.mode) for d in matches}
+        if len(kinds) != 1:
+            return {"id": "", "name": name, "root_type": "", "connectivity": "", "online": True,
+                    "ambiguous": len(kinds) > 1}
+        device = matches[0]
+        entry = self.catalog.entry(device.root_type) or {}
+        connectivity = entry.get("connectivity") or ("lan" if device.mode == "mesh" else device.mode)
+        return {"id": device.id, "name": name, "root_type": device.root_type, "connectivity": connectivity,
+                "online": device.online is not False, "ambiguous": False}
+
+    def _choose(self, items, parts, taken: set[str]):
+        """Chọn thiết bị cho từng part trong danh sách của màn chọn (đã lọc đúng vai trò)."""
+        chosen = []
+        names = [item.name for item in items]
+        for part in parts:
+            if part.get("device"):
+                wanted = self.name(part["device"])
+                match = next((n for n in names if _fold(n) == _fold(wanted)), None)
+                if match is None:
+                    raise ProgramError(f"{wanted} không có trong màn chọn của ngữ cảnh (app không cho chọn "
+                                       f"thiết bị này ở vai trò này). Màn chọn có: {', '.join(names)}.")
+                card = self._classify(match)
+            else:
+                exclude = taken | {self.vars[v.lstrip("$")]["name"] for v in part.get("not") or []
+                                   if v.lstrip("$") in self.vars and isinstance(self.vars[v.lstrip("$")], dict)}
+                cards = []
+                for item in items:
+                    if item.name in exclude:
+                        continue
+                    card = dict(self._classify(item.name), status="", state="")
+                    if getattr(item, "root_type", ""):
+                        # Bản build có nút meta: loại thiết bị đọc thẳng từ dòng chọn.
+                        entry = self.catalog.entry(item.root_type) or {}
+                        card.update(root_type=item.root_type,
+                                    connectivity=item.connectivity or entry.get("connectivity", ""))
+                    cards.append(card)
+                for card in cards:
+                    card["id"] = card["id"] or card["name"]
+                wanted_live = part.get("as") in getattr(self, "needs_online", set())
+                card, reason = pick(cards, self.catalog, part["where"], set(), wanted_live)
+                say(f"Chọn {card['name']} cho {json.dumps(part['where'], ensure_ascii=False)}: {reason} "
+                    f"(trong {len(names)} thiết bị app cho chọn)")
+            taken.add(card["name"])
+            if part.get("as"):
+                self.vars[part["as"]] = card
+            chosen.append((card["name"], part["state"]))
+        return chosen
+
+    def op_create_scene_auto(self, step):
+        module = self._scene_auto()
+        scene = module.SceneAuto(self.flows, self.device, say)
+        name = step.get("name") or f"ARTEMIS {time.strftime('%H%M%S')}"
+        taken: set[str] = set()
+        result = scene.create(
+            name,
+            lambda items: self._choose(items, step["conditions"], taken),
+            lambda items: self._choose(items, step["actions"], taken),
+        )
+        self.created_scene = name
+        cond = ", ".join(f"{n} {s}" for n, s in result["conditions"])
+        act = ", ".join(f"{n} {s}" for n, s in result["actions"])
+        say(f"Đã lưu ngữ cảnh {name}: khi {cond} thì {act}; nơi lưu {result['storage']}.")
+        self.verified.append(f"ngữ cảnh tự động '{name}' có trong danh sách (khi {cond} thì {act})")
+
+    def op_delete_scene_auto(self, step):
+        self._scene_auto().SceneAuto(self.flows, self.device, say).delete(str(step["name"]))
+        self.verified.append(f"đã xoá ngữ cảnh {step['name']}")
 
     def _scenario(self):
         try:
@@ -708,9 +874,24 @@ class Runner:
         self._capture_pass(lambda: self._with_oracle([name], lambda oracle: scenarios.verify_scene_press(
             self.flows, self.device, step["scene"], step["state"], name, oracle)))
 
+    def _offline(self, value: str) -> str:
+        """Tên thiết bị mất kết nối (theo danh sách API / thẻ), hoặc ""."""
+        value = str(value).strip()
+        card = self.vars.get(value[1:]) if value.startswith("$") else self._classify(value)
+        if isinstance(card, dict) and card.get("online") is False:
+            return card.get("name", value)
+        return ""
+
     def op_verify_reaction(self, step):
         scenarios = self._scenario()
         trigger, target = self.name(step["trigger"]), self.name(step["device"])
+        offline = [n for n in (self._offline(step["trigger"]), self._offline(step["device"])) if n]
+        if offline:
+            # Không đo được thì không phải KHÔNG ĐẠT: kết luận là CHƯA XÁC MINH kèm lý do.
+            reason = f"không đo được phản ứng {trigger} → {target}: {', '.join(offline)} mất kết nối"
+            say(f"⚠ Bỏ qua bước đo: {reason}.")
+            self.unverified_agent.append(reason)
+            return
         if step.get("within_s"):
             scenarios.SCENE_TOLERANCE_S = float(step["within_s"])
         self._capture_pass(lambda: self._with_oracle([trigger, target], lambda oracle:
@@ -759,8 +940,8 @@ class Runner:
             say("  │ " + line)
         code = process.wait()
         self.agent_steps += 1
-        failed = code != 0 or any(re.search(r"Task failed|FlashRunner failed|task_status=(?:failed|partial)", l)
-                                  for l in tail)
+        failed = code != 0 or any(re.search(r"Task failed|FlashRunner failed|task_status=(?:failed|partial)"
+                                            r"|tests\(passed=\d+, failed=[1-9]", l) for l in tail)
         if failed:
             raise ProgramError(f"agent LLM không hoàn thành bước (mã thoát {code}).")
         checked = next((m for line in tail for m in [re.search(

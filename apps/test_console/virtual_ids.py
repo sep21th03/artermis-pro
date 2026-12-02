@@ -113,7 +113,7 @@ class Annotator:
         for entry in self.static.values():
             if not entry.get("pressable"):
                 continue
-            for text in {_norm(t) for t in entry.get("texts") or []}:
+            for text in {_norm(t) for t in [*(entry.get("texts") or []), *(entry.get("glyphs") or [])]}:
                 uses[text] = uses.get(text, 0) + 1
         self.generic = {text for text, n in uses.items() if n > 1} | {
             _norm(t) for t in ("Huỷ", "Hủy", "Xác nhận", "Lưu lại", "Lưu", "Xong", "Đồng ý", "OK", "Đóng",
@@ -186,6 +186,9 @@ class Annotator:
         return sources[0].rsplit(":", 1)[0]
 
     def _place(self, test_id, entry, keys, by_text, clickable_ancestor, inside_clickable) -> bool:
+        if entry.get("texts"):
+            # Có chữ thì chỉ nhận theo chữ: icon đi kèm (vd dấu "+" cạnh tiêu đề) có ở rất nhiều màn.
+            keys = [_norm(t) for t in entry["texts"]]
         if True:
             targets = []
             for key in keys:

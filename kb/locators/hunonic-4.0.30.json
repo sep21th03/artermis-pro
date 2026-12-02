@@ -767,13 +767,29 @@
   "scene-create": {
    "id": "scene-create",
    "sources": [
-    "src/Components/HomeTab/CollectionScreen.js:1176"
+    "src/Components/HomeTab/CollectionScreen.js:1177"
    ],
    "texts": [],
    "glyphs": [],
    "pressable": true,
    "tag": "RefreshControl",
    "via_prop": "rightIconTestID"
+  },
+  "scene-create-automation": {
+   "id": "scene-create-automation",
+   "sources": [
+    "src/Components/HomeTab/CollectionScreen.js:885"
+   ],
+   "texts": [
+    "Ngữ cảnh điều kiện"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "MenuItem",
+   "keys": {
+    "Ngữ cảnh điều kiện": "collectionCondition"
+   },
+   "exact": true
   },
   "scene-create-press-custom": {
    "id": "scene-create-press-custom",
@@ -904,7 +920,7 @@
   "device-picker-item-": {
    "prefix": "device-picker-item-",
    "file": "src/SelectDevice/ListDeviceSelect.js",
-   "line": 608
+   "line": 609
   },
   "device-type-": {
    "prefix": "device-type-",
