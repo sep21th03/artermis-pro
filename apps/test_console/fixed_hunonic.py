@@ -402,7 +402,10 @@ class Device:
                 locators, label = virtual_ids.load(self.app_version())
                 if locators:
                     self._annotator = virtual_ids.Annotator(locators, PACKAGE)
-                    print(f"Bảng định vị testID ảo: {label} · chế độ {virtual_ids.mode()}", flush=True)
+                    # Đã biết APK này có testID thật (lần chạy trước thấy) thì không đoán bằng chữ.
+                    self._annotator.native_apk = virtual_ids.apk_has_testids(self.serial, self.app_version())
+                    print(f"Bảng định vị testID ảo: {label} · chế độ {virtual_ids.mode()}"
+                          + (" · APK có testID thật" if self._annotator.native_apk else ""), flush=True)
         return self._annotator
 
     def _helper_xml(self):
@@ -444,7 +447,14 @@ class Device:
                 root = ET.fromstring(xml)
                 annotator = self.annotator()
                 if annotator is not None:
+                    known = getattr(annotator, "native_apk", False)
                     annotator.apply(root)
+                    if annotator.native_apk and not known:
+                        try:
+                            import virtual_ids
+                        except ImportError:
+                            from apps.test_console import virtual_ids
+                        virtual_ids.remember_testids(self.serial, self.app_version())
                 return root
             except (subprocess.SubprocessError, ET.ParseError) as error:
                 if attempt == 2:

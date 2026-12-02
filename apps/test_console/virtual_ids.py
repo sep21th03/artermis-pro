@@ -58,6 +58,33 @@ def load(version: str = "", package: str = "com.iot.hunonic") -> tuple[dict, str
     return json.loads(chosen.read_text(encoding="utf-8")), f"{chosen.name} (APK {version or '?'} không có bảng riêng)"
 
 
+_SEEN = HERE / "data" / "apk-testids.json"
+
+
+def _seen() -> dict:
+    try:
+        return json.loads(_SEEN.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def apk_has_testids(serial: str, version: str) -> bool:
+    """Lần chạy trước đã thấy testID thật trên APK này (theo máy + phiên bản)?"""
+    return bool(_seen().get(f"{serial}:{version}"))
+
+
+def remember_testids(serial: str, version: str) -> None:
+    if not serial or not version:
+        return
+    data = _seen()
+    data[f"{serial}:{version}"] = True
+    try:
+        _SEEN.parent.mkdir(parents=True, exist_ok=True)
+        _SEEN.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    except OSError:
+        pass
+
+
 def _rid(element) -> str:
     return element.get("resource-id", "").rsplit("/", 1)[-1]
 
@@ -76,6 +103,7 @@ def _add(element, test_id: str, package: str = "") -> None:
 class Annotator:
     def __init__(self, locators: dict, package: str):
         self.package = package
+        self.native_apk = False
         self.static = locators.get("static") or {}
         self.dynamic = locators.get("dynamic") or {}
         # Chữ dùng cho nhiều testID, hoặc là nút hành động phổ biến: không tự đủ để định vị.
@@ -102,6 +130,13 @@ class Annotator:
                     element.set("native-id", _rid(element))
                     element.set("resource-id", "")
         present = {_rid(el) for el in elements if _rid(el)}
+        if mode() == "auto":
+            # APK đã có testID thật (thấy ít nhất một testID của bảng): không đoán bằng chữ nữa —
+            # một màn thiếu testID trên APK này là màn không có testID, không phải APK release.
+            if present & set(self.static) or any(rid.startswith(("device-card-", "scene-open-")) for rid in present):
+                self.native_apk = True
+            if self.native_apk:
+                return 0
         by_text: dict[str, list] = {}
         for element in elements:
             for key in (element.get("text", ""), element.get("content-desc", "")):
