@@ -310,9 +310,21 @@ def open_direct_screen(device, tab_id, trigger_id, destination_id):
     print(f"PASS: đã mở và xác minh {destination_id or trigger_id}.")
 
 
+#: Khoảng cách tối thiểu giữa hai lần đọc cây UI qua helper, và thời gian chờ UI ổn định sau
+#: một thao tác. ``uiautomator dump`` tự chậm ~3s; helper chỉ ~25ms nên phải tự giãn nhịp,
+#: nếu không mọi vòng "đọc lại 4 lần" kết thúc trước khi màn hình kịp đổi.
+POLL_INTERVAL_S = float(os.getenv("ARTEMIS_UI_POLL_S", "0.8"))
+SETTLE_AFTER_INPUT_S = float(os.getenv("ARTEMIS_UI_SETTLE_S", "0.6"))
+
+
 class Device:
     def __init__(self, adb, serial):
+        self.serial = serial
         self.command = [adb, "-s", serial]
+        self._helper = None
+        self._helper_failed = os.getenv("ARTEMIS_UI_SOURCE", "auto").strip().lower() == "uiautomator"
+        self._last_input = 0.0
+        self._last_dump = 0.0
         directory = os.getenv("ARTEMIS_FIXED_STEPS_DIR")
         self.steps_dir = Path(directory) if directory else None
         self.step_number = 0
@@ -320,9 +332,18 @@ class Device:
             self.steps_dir.mkdir(parents=True, exist_ok=True)
 
     def run(self, *args):
-        if args[:2] == ("shell", "input") and self.steps_dir:
-            return self.record_input(args)
-        return subprocess.check_output(self.command + list(args), timeout=12, text=True)
+        if args[:2] == ("shell", "input"):
+            self._last_input = time.monotonic()
+            if self.steps_dir:
+                try:
+                    return self.record_input(args)
+                finally:
+                    self._last_input = time.monotonic()
+        try:
+            return subprocess.check_output(self.command + list(args), timeout=12, text=True)
+        finally:
+            if args[:2] == ("shell", "input"):
+                self._last_input = time.monotonic()
 
     def record_input(self, args):
         self.step_number += 1
@@ -383,12 +404,43 @@ class Device:
                     print(f"Bảng định vị testID ảo: {label} · chế độ {virtual_ids.mode()}", flush=True)
         return self._annotator
 
+    def _helper_xml(self):
+        """Cây UI qua accessibility helper của ARTEMIS (~25ms), hoặc None để dùng uiautomator."""
+        if self._helper_failed:
+            return None
+        try:
+            if self._helper is None:
+                from artemis.clients.accessibility_client import AccessibilityClient
+
+                client = AccessibilityClient(self.serial, provision_on_connect=False)
+                client.connect()
+                self._helper = client
+                print("Nguồn cây UI: accessibility helper", flush=True)
+            return self._helper.get_hierarchy()
+        except Exception as error:  # noqa: BLE001 - helper chưa cài/chưa bật: dùng uiautomator
+            self._helper_failed = True
+            print(f"Nguồn cây UI: uiautomator dump (helper không dùng được: {str(error)[:120]})", flush=True)
+            return None
+
+    def _pace(self):
+        now = time.monotonic()
+        wait = max(SETTLE_AFTER_INPUT_S - (now - self._last_input), POLL_INTERVAL_S - (now - self._last_dump))
+        if wait > 0:
+            time.sleep(wait)
+
     def tree(self):
         path = "/data/local/tmp/artemis-fixed-ui.xml"
         for attempt in range(3):
             try:
-                self.run("shell", "uiautomator", "dump", path)
-                root = ET.fromstring(self.run("exec-out", "cat", path))
+                xml = None
+                if not self._helper_failed:
+                    self._pace()
+                    xml = self._helper_xml()
+                    self._last_dump = time.monotonic()
+                if xml is None:
+                    self.run("shell", "uiautomator", "dump", path)
+                    xml = self.run("exec-out", "cat", path)
+                root = ET.fromstring(xml)
                 annotator = self.annotator()
                 if annotator is not None:
                     annotator.apply(root)
@@ -404,12 +456,16 @@ class Device:
             if node.get("package") == PACKAGE
         ]
 
-    def wait(self, description, selector, attempts=4):
-        for _ in range(attempts):
+    def wait(self, description, selector, attempts=4, timeout=None):
+        """Đọc lại tới khi thấy. Giới hạn theo thời gian (mặc định 3s mỗi lượt, như nhịp
+        uiautomator cũ) để helper nhanh không làm vòng chờ ngắn lại."""
+        deadline = time.monotonic() + (timeout if timeout is not None else attempts * 3.0)
+        while True:
             match = next(filter(selector, self.nodes()), None)
             if match:
                 return match
-        raise RuntimeError(f"Không tìm thấy {description}")
+            if time.monotonic() >= deadline:
+                raise RuntimeError(f"Không tìm thấy {description}")
 
     def tap(self, node):
         left, top, right, bottom = map(int, re.findall(r"\d+", node["bounds"]))
@@ -476,6 +532,24 @@ def _confirm_house_dialog(device, house=""):
             device.tap(button)
 
 
+def _menu_shows_account(device, account, swipes=4):
+    """Tài khoản hiển thị ở đầu Menu. Menu có thể đang dừng ở cuối từ lần trước, nên cuộn
+    lên đầu trước khi kết luận là tài khoản khác (kết luận sai = đăng xuất oan)."""
+    width, height = map(int, re.search(r"(\d+)x(\d+)", device.run("shell", "wm", "size").splitlines()[-1]).groups())
+    x = str(width // 2)
+    previous = None
+    for _ in range(swipes):
+        nodes = device.nodes()
+        if any(map(labeled(account), nodes)):
+            return True
+        signature = tuple(node.get("text", "") for node in nodes)
+        if signature == previous:
+            return False  # đã ở đầu Menu
+        previous = signature
+        device.run("shell", "input", "swipe", x, str(height // 3), x, str(height * 4 // 5), "300")
+    return any(map(labeled(account), device.nodes()))
+
+
 def login_account(device, account, house=""):
     """Đảm bảo app đang đăng nhập đúng ``account`` (chọn từ danh sách tài khoản đã lưu)."""
     device.run("shell", "am", "start", "-n", f"{PACKAGE}/.MainActivity")
@@ -498,7 +572,7 @@ def login_account(device, account, house=""):
         entry = device.wait("màn đăng nhập sau đăng xuất", login)
     if menu(entry):
         device.tap(entry)
-        if any(map(labeled(account), device.nodes())):
+        if _menu_shows_account(device, account):
             print("Đã xác minh phiên đăng nhập sẵn.")
         else:
             device.tap(device.scroll_to("nút đăng xuất", identified("menu-logout")))

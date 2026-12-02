@@ -45,6 +45,7 @@ def card_xml(cid, root, conn, name, status):
 def test_card_info_reads_meta_name_state():
     element = ET.fromstring(card_xml("7", "wsdatic3v", "wifi", "Đèn bếp", "Đang bật"))
     info = program.card_info(element, PACKAGE)
+    assert info.pop("bounds") == ""
     assert info == {"id": "7", "name": "Đèn bếp", "status": "Đang bật", "state": "bật", "online": True,
                     "root_type": "wsdatic3v", "connectivity": "wifi"}
     lost = program.card_info(ET.fromstring(card_xml("8", "GACHwsM", "lan", "X", "Mất kết nối")), PACKAGE)
@@ -280,3 +281,30 @@ def test_direct_workflow_ids_skip_compilation(monkeypatch):
     assert console.direct_workflow_id("timer.verify_fire")
     assert not console.direct_workflow_id("đăng nhập tài khoản 0999")
     assert not console.direct_workflow_id("auth.no_such_flow")
+
+
+def test_creation_only_prefers_the_right_type_over_online(catalog):
+    # "công tắc wifi" để tạo ngữ cảnh: công tắc thật (mất kết nối) thắng bộ đa năng online.
+    inventory = inv(("1", "Bộ đa năng", "iogateway", "wifi", True), ("2", "Wifi 1", "wsdatic3v", "wifi", False))
+    card, _ = program.pick(inventory, catalog, {"kind": "isTypeSwitch", "connectivity": "wifi"}, set(),
+                           prefer_online=False)
+    assert card["name"] == "Wifi 1"
+
+
+def test_variables_used_by_live_steps_need_online(runner, monkeypatch):
+    run, _ = runner
+    monkeypatch.setattr(run, "_scenario", lambda: type("M", (), {"Scenario": type("S", (), {
+        "__init__": lambda self, f, d: None, "prepare": lambda self, n, s: None})}))
+    run.run({"steps": [
+        {"op": "pick_device", "as": "a", "where": {"connectivity": "wifi"}},
+        {"op": "pick_device", "as": "b", "where": {"connectivity": "wifi"}},
+        {"op": "set_power", "device": "$b", "state": "bật"},
+    ]})
+    assert run.needs_online == {"b"} and run.vars["b"]["online"]
+
+
+def test_agent_step_gets_the_kb_workflow_steps():
+    guide = program.workflow_guide("scene.create_automation")
+    assert "Các bước chuẩn (scene.create_automation)" in guide and "Nút Lưu" in guide
+    assert program.workflow_guide("no.such") == ""
+    assert "scene.create_automation" in program.workflow_summary()

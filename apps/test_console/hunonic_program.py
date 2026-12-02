@@ -51,7 +51,7 @@ OPS: dict[str, tuple[set[str], set[str]]] = {
     "verify_timer_fire": ({"device", "action"}, {"storage"}),
     "verify_scene_press": ({"scene", "device", "state"}, set()),
     "verify_reaction": ({"trigger", "trigger_state", "device", "state"}, {"within_s"}),
-    "agent": ({"goal"}, {"uses"}),
+    "agent": ({"goal"}, {"uses", "workflow"}),
 }
 DEVICE_FIELDS = {"device", "trigger"}
 WHERE_KEYS = {"kind", "type", "connectivity", "name", "name_contains", "root_type", "capability"}
@@ -128,6 +128,7 @@ def card_info(element, package: str) -> dict:
     state = status.casefold().removeprefix("đang ") if status.casefold().startswith("đang ") else ""
     return {
         "id": element.get("resource-id", "").rsplit("/", 1)[-1].removeprefix("device-card-"),
+        "bounds": element.get("bounds", ""),
         "name": name, "status": status, "state": state if state in STATES else "",
         "online": bool(name) and status.casefold() not in _LOST,
         "root_type": root_type, "connectivity": connectivity,
@@ -150,11 +151,22 @@ def _scroll_collect(flows, device, found: dict, room: str, swipes: int) -> None:
             if card["name"] and card["id"] not in found:
                 found[card["id"]] = dict(card, room=room)
         ids = tuple(card["id"] for card in cards)
-        if ids == previous:
-            return
+        if ids == previous or (cards and _list_ends_on_screen(cards, height)):
+            return  # hết danh sách: không vuốt thêm chỉ để xác nhận
         previous = ids
         x = str(width // 2)
         device.run("shell", "input", "swipe", x, str(height * 3 // 4), x, str(height // 3), "350")
+
+
+def _list_ends_on_screen(cards: list[dict], height: int) -> bool:
+    """Thẻ cuối nằm gọn và còn chỗ trống phía dưới ít nhất nửa thẻ ⇒ không còn thẻ nào."""
+    boxes = [tuple(map(int, re.findall(r"\d+", card.get("bounds", "")))) for card in cards]
+    boxes = [box for box in boxes if len(box) == 4]
+    if not boxes:
+        return False
+    card_height = max(bottom - top for _, top, _, bottom in boxes)
+    lowest = max(bottom for _, _, _, bottom in boxes)
+    return lowest + card_height // 2 < height * 0.9
 
 
 def scan_inventory(flows, device, swipes: int = 8) -> list[dict]:
@@ -204,9 +216,16 @@ def pick(inventory: list[dict], catalog: Catalog, where: dict, exclude: set[str]
         return catalog.matches(card["root_type"], where) if card["root_type"] else True
 
     candidates = [card for card in inventory if ok(card)]
+
+    def roles(card):
+        entry = catalog.entry(card["root_type"]) or {}
+        return sum(1 for role in CAPABILITIES if (entry.get("automation") or {}).get(role))
+
+    # Đúng loại trước (thiết bị đóng được nhiều vai trò hẹn giờ/ngữ cảnh nhất — công tắc thật
+    # hơn bộ đa năng), online sau: thiết bị mất kết nối vẫn tạo/lưu server được, chỉ bước đo
+    # kết quả thật mới cần online.
+    candidates.sort(key=lambda card: (-roles(card), not card["online"]))
     online = [card for card in candidates if card["online"]]
-    # Thiết bị mất kết nối vẫn dùng được cho việc tạo/lưu trên server; chỉ bước đo kết quả
-    # thật mới cần online (bước đó tự báo lỗi rõ ràng).
     pool = online if prefer_online and online else candidates
     if not pool:
         seen = "; ".join(f"{c['name']} ({c['root_type'] or '?'}, {c['connectivity'] or '?'}, "
@@ -370,7 +389,16 @@ Các op (giá trị "device"/"trigger" là tên thiết bị đúng như tester 
 - verify_timer_fire {device, action, storage?}: tự tạo hẹn giờ ở phút tới, chờ, đo thiết bị đổi trạng thái đúng giờ (±10s), rồi xoá hẹn giờ.
 - verify_scene_press {scene, device, state}: chạy ngữ cảnh chạy-khi-ấn có tên scene, đo device chuyển state trong 5s.
 - verify_reaction {trigger, trigger_state, device, state, within_s?}: đổi trigger sang trigger_state, đo device chuyển state trong within_s giây (mặc định 5). Dùng để kiểm ngữ cảnh tự động.
-- agent {goal, uses?}: mọi thao tác chưa có op riêng (tạo/sửa/xoá ngữ cảnh, cài đặt thiết bị, chia sẻ, phòng...). goal là chỉ dẫn tiếng Việt ngắn, cụ thể, dùng $biến cho thiết bị; uses liệt kê biến dùng trong goal.
+- agent {goal, uses?, workflow?}: mọi thao tác chưa có op riêng (tạo/sửa/xoá ngữ cảnh, cài đặt thiết bị, chia sẻ, phòng...). goal là chỉ dẫn tiếng Việt ngắn, cụ thể, dùng $biến cho thiết bị; uses liệt kê biến dùng trong goal; workflow là id workflow KB khớp nhất (danh sách bên dưới) để agent nhận các bước chuẩn.
+
+Thuật ngữ của app:
+- "ngữ cảnh điều kiện" / "ngữ cảnh tự động" / "auto" / "tự động hoá" = ngữ cảnh **Chạy tự động** (tab Ngữ cảnh → Chạy tự động), workflow scene.create_automation.
+- "ngữ cảnh chạy khi ấn" / "kịch bản bấm" = ngữ cảnh **Chạy khi ấn**.
+- "vào ngữ cảnh ... với điều kiện A và hành động B", "làm ngữ cảnh ...", "thêm ngữ cảnh ..." = TẠO ngữ cảnh mới với A, B (không phải tìm ngữ cảnh có sẵn).
+- "mesh" / "LAN" = connectivity lan. "công tắc ..." = thêm where.type "công tắc" để không chọn nhầm thiết bị khác cùng nhóm (bộ đa năng, aptomat).
+
+Workflow KB:
+{workflows}
 
 Nhóm thiết bị (kind):
 {groups}
@@ -392,13 +420,52 @@ EXAMPLE = {
         {"op": "pick_device", "as": "light", "where": {"kind": "isTypeSwitch", "connectivity": "wifi",
                                                         "capability": "auto_action"}, "not": ["door"]},
         {"op": "agent", "goal": "Tạo ngữ cảnh tự động: điều kiện $door mở, hành động bật $light, lưu lại.",
-         "uses": ["door", "light"]},
+         "uses": ["door", "light"], "workflow": "scene.create_automation"},
     ]},
 }
 
 
+KB_PATHS = (HERE.parents[1] / "kb" / "workflows.json", HERE.parents[1] / "kb" / "device-action-workflows.json")
+
+
+def kb_workflows() -> dict[str, dict]:
+    """Workflow KB trong repo (bản versioned, không cần database)."""
+    found: dict[str, dict] = {}
+    for path in KB_PATHS:
+        try:
+            for item in json.loads(path.read_text(encoding="utf-8")):
+                found.setdefault(item["id"], item)
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return found
+
+
+def workflow_summary() -> str:
+    lines = [f"- {wid}: {item.get('name', '')}" for wid, item in sorted(kb_workflows().items())
+             if not wid.startswith(("navigation.", "device_action."))]
+    return "\n".join(lines)
+
+
+def workflow_guide(workflow_id: str) -> str:
+    """Các bước chuẩn của workflow KB, viết gọn cho agent."""
+    item = kb_workflows().get(workflow_id)
+    if not item:
+        return ""
+    steps = []
+    for number, step in enumerate(item.get("steps") or [], 1):
+        text = f"{number}. {step.get('action', '')} {step.get('target', '')}".strip()
+        if step.get("expected_state"):
+            text += f" → {step['expected_state']}"
+        if step.get("optional"):
+            text += " (nếu có)"
+        steps.append(text)
+    criteria = "; ".join(item.get("success_criteria") or [])
+    return (f" Các bước chuẩn ({workflow_id}): " + " ".join(steps)
+            + (f" Thành công khi: {criteria}." if criteria else ""))
+
+
 def build_messages(goal: str, catalog: Catalog) -> list[dict]:
-    system = SYSTEM_PROMPT.replace("{groups}", catalog.prompt_summary())
+    system = SYSTEM_PROMPT.replace("{groups}", catalog.prompt_summary()).replace("{workflows}", workflow_summary())
     user = ("Ví dụ:\nYêu cầu: " + EXAMPLE["goal"] + "\n" + json.dumps(EXAMPLE["program"], ensure_ascii=False)
             + "\n\nYêu cầu: " + goal.strip())
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
@@ -467,6 +534,12 @@ class Runner:
 
     def run(self, program: dict) -> None:
         steps = program["steps"]
+        # Biến được bước đo kết quả thật dùng tới thì phải ưu tiên thiết bị online.
+        self.needs_online = {
+            var for step in steps if step["op"] in VERIFYING_OPS | {"set_power"}
+            for key in DEVICE_FIELDS if isinstance(step.get(key), str)
+            for var in _VAR.findall(step[key])
+        }
         for number, step in enumerate(steps, 1):
             label = f"Bước {number}/{len(steps)} ({step['op']})"
             say(f"▶ {label}" + (f": {step['note']}" if step.get("note") else ""))
@@ -509,8 +582,9 @@ class Runner:
             if self.inventory and not with_meta:
                 say("⚠ APK chưa có nút device-type-*: chỉ chọn được theo tên.")
         exclude = {self.vars[v.lstrip("$")]["id"] for v in step.get("not") or [] if v.lstrip("$") in self.vars}
+        prefer_online = step.get("prefer_online", step["as"] in getattr(self, "needs_online", set()))
         card, reason = pick(self.inventory, self.catalog, step["where"], exclude,
-                            step.get("prefer_online", True), bool(step.get("all")))
+                            prefer_online, bool(step.get("all")))
         self.vars[step["as"]] = card
         say(f"Gán ${step['as']} = {reason}")
 
@@ -645,6 +719,8 @@ class Runner:
     def op_agent(self, step):
         """Giao một bước cho Operator LLM của ARTEMIS; thiết bị đã được thay bằng tên thật."""
         goal = self.text(step["goal"])
+        if step.get("workflow"):
+            goal += workflow_guide(step["workflow"])
         used = [self.vars[name.lstrip("$")] for name in step.get("uses") or _VAR.findall(step["goal"])
                 if name.lstrip("$") in self.vars]
         cards = [c for item in used for c in (item if isinstance(item, list) else [item])]

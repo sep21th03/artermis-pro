@@ -98,6 +98,7 @@ class FakeDevice(fixed.Device):
 def _no_step_capture(monkeypatch):
     monkeypatch.delenv("ARTEMIS_FIXED_STEPS_DIR", raising=False)
     monkeypatch.delenv("ARTEMIS_RECIPE_DRAFT", raising=False)
+    monkeypatch.setenv("ARTEMIS_UI_SOURCE", "uiautomator")  # thiết bị giả: không có accessibility helper
 
 
 def menu_world() -> FakeDevice:

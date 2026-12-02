@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **Chương trình test chạy sai và chậm (task `task_0212_1028`, 06:16 chưa xong).** Bốn lỗi:
+  1. *Đăng xuất oan, 64s*: Menu đang dừng ở cuối từ lần trước nên không thấy số tài khoản, flow tưởng là
+     tài khoản khác và đăng xuất rồi đăng nhập lại. Nay cuộn lên đầu Menu trước khi kết luận: 12s.
+  2. *Hiểu sai câu lệnh*: "vào ngữ cảnh điều kiện với điều kiện A và hành động B" bị dịch thành "tìm hoặc
+     kiểm tra ngữ cảnh". Prompt biên dịch có bảng thuật ngữ của app (ngữ cảnh điều kiện = Chạy tự động;
+     "vào/làm/thêm ngữ cảnh … với …" = tạo mới) và danh sách workflow KB; bước `agent` mang `workflow`, nên
+     LLM nhận các bước chuẩn của KB (vd `scene.create_automation`) thay vì tự dò 4 phút.
+  3. *Chọn nhầm thiết bị*: "công tắc wifi" chọn "Bộ đa năng CN 11" vì nó cùng nhóm `isTypeSwitch` và đang
+     online. Nay ứng viên xếp theo số vai trò hẹn giờ/ngữ cảnh thiết bị đảm nhận được, online chỉ là tiêu
+     chí phụ; chỉ biến dùng ở bước cần thiết bị sống (bật/tắt, `verify_*`) mới bắt buộc ưu tiên online;
+     bộ biên dịch thêm `type: "công tắc"` khi tester nói "công tắc".
+  4. *Chậm*: mỗi lần đọc cây UI bằng `uiautomator dump` mất ~3s. Nay đọc qua accessibility helper của
+     ARTEMIS (~25ms, cùng định dạng XML; tự quay về uiautomator khi helper không có), có nhịp chờ
+     `ARTEMIS_UI_SETTLE_S`/`ARTEMIS_UI_POLL_S` để UI kịp đổi; `wait()` giới hạn theo thời gian. Quét kho
+     không vuốt thêm khi danh sách đã hết trên màn hình. Đăng nhập + chuyển nhà + quét kho + chọn 2 thiết
+     bị: 81,5s → 41,7s trên máy thật.
+
 ### Added
 
 - **Lịch sử chạy theo dõi token và kết luận.** Khi task kết thúc, console chốt vào `tasks.json`: kết luận
