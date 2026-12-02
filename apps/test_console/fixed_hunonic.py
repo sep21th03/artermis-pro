@@ -81,6 +81,72 @@ def recipes():
     return testid_recipe
 
 
+#: Kịch bản kiểm tra theo thời gian (``hunonic_scenarios``), không phải workflow KB.
+SCENARIO_WORKFLOWS = {"timer.verify_fire", "scene.verify_press", "scene.verify_automation"}
+_STATE = r"(bật|tắt)"
+_QUOTED = r"[\"“']?(.+?)[\"”']?"
+
+
+def resolve_scenario(goal):
+    """Câu kiểm tra theo thời gian -> (kịch bản, đối số), hoặc None.
+
+    - ``kiểm tra hẹn giờ bật Ổ cắm 12 [lưu server|thiết bị] [chạy đúng giờ]``
+    - ``kiểm tra ngữ cảnh "Tên" bật Công tắc 8``
+    - ``kiểm tra tự động khi Công tắc 10 bật thì bật Ổ cắm 12``
+    """
+    text = " ".join(goal.strip().split())
+    lead = r"(?:kiểm tra|test)\s+"
+    if match := re.fullmatch(
+        lead + r"hẹn giờ\s+" + _STATE + r"\s+(.+?)(?:\s+lưu\s+(?:trên\s+|dưới\s+|lên\s+)?(server|thiết bị))?"
+        r"(?:\s+(?:có\s+)?chạy đúng giờ(?:\s+không)?)?",
+        text, re.IGNORECASE,
+    ):
+        action, name, storage = match.groups()
+        return "timer.verify_fire", (action.casefold(), name.strip(" \"“”'"), (storage or "").casefold())
+    if match := re.fullmatch(
+        lead + r"(?:ngữ cảnh\s+)?tự động\s+khi\s+" + _QUOTED + r"\s+" + _STATE
+        + r"\s+thì\s+" + _STATE + r"\s+" + _QUOTED,
+        text, re.IGNORECASE,
+    ):
+        trigger, trigger_state, action, target = match.groups()
+        return "scene.verify_automation", (trigger, trigger_state.casefold(), target, action.casefold())
+    if match := re.fullmatch(
+        lead + r"ngữ cảnh\s+(?:chạy khi ấn\s+)?" + _QUOTED + r"\s+" + _STATE + r"\s+" + _QUOTED,
+        text, re.IGNORECASE,
+    ):
+        scene, action, target = match.groups()
+        return "scene.verify_press", (scene, action.casefold(), target)
+    return None
+
+
+def run_scenario(device, workflow, arguments):
+    try:
+        import hunonic_scenarios as scenarios
+    except ImportError:
+        from apps.test_console import hunonic_scenarios as scenarios
+    flows = sys.modules[__name__]
+    if workflow == "timer.verify_fire":
+        action, name, storage = arguments
+        names = [name]
+    elif workflow == "scene.verify_press":
+        scene, action, name = arguments
+        names = [name]
+    else:
+        trigger, trigger_state, name, action = arguments
+        names = [trigger, name]
+    oracle = scenarios.start_oracle(names)
+    try:
+        if workflow == "timer.verify_fire":
+            scenarios.verify_timer_fire(flows, device, action, name, storage, oracle)
+        elif workflow == "scene.verify_press":
+            scenarios.verify_scene_press(flows, device, scene, action, name, oracle)
+        else:
+            scenarios.verify_scene_automation(flows, device, trigger, trigger_state, name, action, oracle)
+    finally:
+        if oracle is not None:
+            oracle.stop()
+
+
 def resolve_goal(goal, workflow_hint=""):
     workflow = goal.strip().casefold()
     # Recipe đã duyệt thắng flow Python: workflow id gõ trực tiếp (có thể kèm
@@ -91,6 +157,9 @@ def resolve_goal(goal, workflow_hint=""):
         recipe = store.verified_recipe(candidate) if candidate else None
         if recipe:
             return candidate, store.slot_arguments(store.extract_slots(recipe, goal))
+    scenario = resolve_scenario(goal)
+    if scenario:
+        return scenario
     if workflow in TAB_WORKFLOWS or workflow in MENU_WORKFLOWS or workflow in DIRECT_WORKFLOWS:
         return workflow, ()
     if workflow_hint in TAB_WORKFLOWS or workflow_hint in MENU_WORKFLOWS or workflow_hint in DIRECT_WORKFLOWS:
@@ -675,7 +744,13 @@ def run_timer(device, workflow, name, existing_time, new_time, action, storage):
             time_input = device.scroll_to("ô giờ hẹn", identified("alarm-time"))
             if time_input.get("text") != new_time:
                 device.fill_time(time_input, new_time)
-                press("alarm-time-apply")
+                # Bản APK có nút xác nhận giờ thì bấm; bản không có (đo 01/12/2026 trên
+                # SM-A066B) nhận giờ khi nhấn Enter trên bàn phím.
+                apply = next(filter(identified("alarm-time-apply"), device.nodes()), None)
+                if apply:
+                    device.tap(apply)
+                else:
+                    device.run("shell", "input", "keyevent", "66")
                 device.wait("giờ đã nhập", lambda node: identified("alarm-time")(node) and node.get("text") == new_time)
         if action:
             device.tap(device.scroll_to("mục Hành động", identified("alarm-action")))
@@ -707,7 +782,7 @@ def run_timer(device, workflow, name, existing_time, new_time, action, storage):
             ]
             if len(matches) == 1:
                 print(f"PASS: đã xác minh {matches[0]} và các trường được yêu cầu trên danh sách.")
-                return
+                return matches[0]
             print(f"Đối chiếu danh sách: dòng ứng viên={sorted(candidates)}, khớp={sorted(matches)}.")
     raise RuntimeError("Chưa xác minh được thay đổi trong danh sách. Kiểm tra app trước khi chạy lại.")
 
@@ -730,6 +805,8 @@ if __name__ == "__main__":
                 print(f"PASS: recipe {workflow}: màn hình đích đã hiển thị sẵn.")
             else:
                 print(f"PASS: recipe {workflow}: {summary['steps']} bước đã chạy và xác minh.")
+        elif workflow in SCENARIO_WORKFLOWS:
+            run_scenario(device, workflow, arguments)
         elif workflow == "device.toggle_power":
             if arguments[0] == "chu kỳ":
                 cycle_power(device, *arguments[1:])

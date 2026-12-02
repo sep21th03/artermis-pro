@@ -4,6 +4,25 @@
 
 ### Added
 
+- **Kịch bản kiểm tra theo thời gian (Test ID, 0 token): hẹn giờ chạy đúng giờ (±10s), ngữ cảnh
+  phản ứng trong 5s.** `apps/test_console/hunonic_scenarios.py`: chuẩn bị trạng thái *ngược* → tạo hẹn
+  giờ ở mốc phút tới (≥90s, theo đồng hồ điện thoại) → chờ → chấm độ lệch → luôn xoá hẹn giờ. Câu lệnh:
+  `kiểm tra hẹn giờ bật <thiết bị> [lưu server|thiết bị]`, `kiểm tra ngữ cảnh "<tên>" bật <thiết bị>`,
+  `kiểm tra tự động khi <A> bật thì bật <B>`. Nguồn sự thật: MQTT nếu đã cấu hình, nếu không thì màn
+  **Lịch sử** của thiết bị (giờ tới giây, kèm nguồn "bật bởi ..."). Sai số chỉnh bằng
+  `ARTEMIS_TIMER_TOLERANCE_S` / `ARTEMIS_SCENE_TOLERANCE_S`; `ARTEMIS_ORACLE=history|mqtt` ép nguồn.
+- **Oracle MQTT** `apps/test_console/hunonic_oracle.py`: đăng nhập app-support (chữ ký khớp hàm Swift gốc),
+  lấy topic của thiết bị, nghe broker, giải mã payload qua `tools/hunonic_secure` (cầu nối tới
+  `libHunonicSecure.a` của repo hunonicmqtt; build bằng `sh tools/hunonic_secure/build.sh`, binary không
+  commit). Bí mật đọc từ `.env` (`HUNONIC_*`) hoặc mã nguồn hunonicmqtt trên máy, không có trong repo.
+  `probe --device <tên>` in payload đã giải mã để xác nhận định dạng. Thêm phụ thuộc `paho-mqtt`.
+
+### Fixed
+
+- Tạo hẹn giờ bằng Test ID dừng ở `alarm-time-apply` trên APK không có nút đó; nay nhấn Enter.
+
+### Added (trước)
+
 - **Recipe Test ID: workflow KB chạy bằng kịch bản JSON khai báo, 0 token.**
   `apps/test_console/testid_recipe.py` là interpreter chung (op `select_tab`, `tap`, `hold`, `wait`,
   `scroll_to`, `input`, `back`, `assert_exists`, `assert_text`, `assert_absent`; target theo `id`,

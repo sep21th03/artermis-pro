@@ -1,0 +1,345 @@
+"""Kịch bản kiểm tra theo thời gian: hẹn giờ chạy đúng giờ, ngữ cảnh chạy đủ nhanh.
+
+Mỗi kịch bản có 5 pha: chuẩn bị (đưa thiết bị về trạng thái *ngược* với kết quả mong
+đợi, để một lần ĐẠT không thể là trạng thái có sẵn) → hành động → chờ / kích hoạt →
+kiểm chứng → dọn dẹp (luôn chạy, kể cả khi lỗi).
+
+Nguồn sự thật, theo thứ tự tin cậy:
+
+1. **MQTT** (``hunonic_oracle``) — thiết bị tự báo trạng thái, giờ nhận tới mili-giây.
+   Chỉ bật khi đã cấu hình tài khoản app-support.
+2. **Màn Lịch sử của thiết bị** — server ghi từng lần bật/tắt, giờ tới giây, kèm nguồn
+   ("bật bởi ..."). Luôn có, chỉ cần điều khiển app.
+
+Giờ hẹn giờ chạy là mốc tuyệt đối ``HH:mm:00`` nên độ lệch = giờ ghi nhận − mốc, không
+phụ thuộc đồng hồ điện thoại. Đồng hồ điện thoại chỉ dùng để chọn mốc.
+"""
+
+from __future__ import annotations
+
+import calendar
+from dataclasses import dataclass
+import math
+import os
+import re
+import time
+
+TIMER_TOLERANCE_S = float(os.getenv("ARTEMIS_TIMER_TOLERANCE_S", "10"))
+SCENE_TOLERANCE_S = float(os.getenv("ARTEMIS_SCENE_TOLERANCE_S", "5"))
+#: Thời gian tối thiểu từ lúc bắt đầu tạo hẹn giờ tới mốc (đo: tạo qua UI ~30–45s).
+TIMER_LEAD_S = float(os.getenv("ARTEMIS_TIMER_LEAD_S", "90"))
+
+_HISTORY_ENTRY = re.compile(r"^(?P<name>.+?)\s+(?P<state>bật|tắt)(?:\s+bởi\s+(?P<actor>.+))?$", re.IGNORECASE)
+_HISTORY_TIME = re.compile(r"^(\d{2}):(\d{2}):(\d{2})\s*-\s*(\d{2})/(\d{2})/(\d{4})$")
+
+
+def opposite(state: str) -> str:
+    return "tắt" if state.casefold() == "bật" else "bật"
+
+
+def say(message: str) -> None:
+    # Console giết task im lặng quá 240s: mỗi pha chờ đều phải in tiến độ.
+    print(message, flush=True)
+
+
+def clock_text(epoch: float) -> str:
+    return time.strftime("%H:%M:%S", time.localtime(epoch))
+
+
+# ── Đồng hồ điện thoại ───────────────────────────────────────────────────
+@dataclass
+class PhoneClock:
+    offset: float  # điện thoại đi trước máy này bao nhiêu giây
+    utc_offset: int  # múi giờ điện thoại, giây
+
+    @classmethod
+    def read(cls, device) -> PhoneClock:
+        samples = []
+        for _ in range(3):
+            before = time.time()
+            output = device.run("shell", "date", "+%s.%N").strip()
+            after = time.time()
+            try:
+                samples.append((after - before, float(output) - (before + after) / 2))
+            except ValueError:
+                continue
+        if not samples:
+            raise RuntimeError("Không đọc được giờ điện thoại.")
+        zone = device.run("shell", "date", "+%z").strip()
+        match = re.fullmatch(r"([+-])(\d{2})(\d{2})", zone)
+        utc = (1 if not match or match.group(1) == "+" else -1) * (
+            int(match.group(2)) * 3600 + int(match.group(3)) * 60) if match else -time.timezone
+        return cls(min(samples)[1], utc)
+
+    def now(self) -> float:
+        return time.time() + self.offset
+
+    def wall(self, epoch: float) -> time.struct_time:
+        return time.gmtime(epoch + self.utc_offset)
+
+    def epoch_of(self, wall: tuple[int, int, int, int, int, int]) -> float:
+        year, month, day, hour, minute, second = wall
+        return calendar.timegm((year, month, day, hour, minute, second, 0, 0, 0)) - self.utc_offset
+
+    def next_slot(self, lead: float) -> tuple[float, str]:
+        """Mốc phút tròn đầu tiên cách hiện tại ít nhất ``lead`` giây: (epoch, "HH:mm")."""
+        local = self.now() + self.utc_offset + lead
+        slot = math.ceil(local / 60) * 60
+        return slot - self.utc_offset, time.strftime("%H:%M", time.gmtime(slot))
+
+
+# ── Màn Lịch sử ──────────────────────────────────────────────────────────
+@dataclass
+class HistoryEntry:
+    state: str
+    actor: str
+    epoch: float
+    text: str
+
+
+def parse_history(tree, package: str, clock: PhoneClock, name: str = "") -> list[HistoryEntry]:
+    """Các dòng "<tên> bật|tắt bởi <nguồn>" + "HH:MM:SS - dd/mm/yyyy" theo thứ tự hiển thị."""
+    texts = [element.get("text", "").strip() for element in tree.iter("node")
+             if element.get("package") == package and element.get("text", "").strip()]
+    entries = []
+    for current, following in zip(texts, texts[1:]):
+        entry, stamp = _HISTORY_ENTRY.match(current), _HISTORY_TIME.match(following)
+        if not entry or not stamp:
+            continue
+        if name and entry.group("name").casefold() != name.casefold():
+            continue
+        hour, minute, second, day, month, year = map(int, stamp.groups())
+        entries.append(HistoryEntry(entry.group("state").casefold(), (entry.group("actor") or "").strip(),
+                                    clock.epoch_of((year, month, day, hour, minute, second)), current))
+    return entries
+
+
+class Scenario:
+    """Thao tác dùng chung cho các kịch bản, trên ``fixed_hunonic.Device``."""
+
+    def __init__(self, flows, device, clock: PhoneClock | None = None, oracle=None):
+        self.flows, self.device = flows, device
+        self.clock = clock or PhoneClock.read(device)
+        self.oracle = oracle  # ``hunonic_oracle.Recorder`` hoặc None
+        say(f"Đồng hồ điện thoại lệch máy chủ test {self.clock.offset:+.2f}s.")
+
+    # Thẻ thiết bị trên Trang chủ/Phòng ------------------------------------
+    def card(self, name: str):
+        flows = self.flows
+        match = flows.switch_card(self.device.tree(), name)
+        if not match:
+            flows.select_tab(self.device, "home-tab")
+            match = flows.switch_card(self.device.tree(), name)
+        if not match:
+            raise RuntimeError(f"Không thấy thẻ thiết bị {name} trên Trang chủ. Mở đúng nhà trước khi chạy.")
+        if match[2] == "offline":
+            raise RuntimeError(f"OFFLINE: {name} mất kết nối, không kiểm tra được.")
+        return match
+
+    def set_state(self, name: str, state: str) -> float:
+        """Đặt trạng thái qua UI; trả giờ điện thoại ngay trước lần chạm (hoặc 0 nếu không cần chạm)."""
+        node, card_id, current = self.card(name)
+        if current == f"đang {state}":
+            return 0.0
+        before = self.clock.now()
+        self.flows.set_switch_power(self.device, state, name, card_id)
+        return before
+
+    def prepare(self, name: str, state: str) -> None:
+        """Đưa ``name`` về ``state`` và chắc chắn nó đã ở đó (UI + MQTT nếu có)."""
+        say(f"Chuẩn bị: đưa {name} về {state}.")
+        started = time.time()
+        if self.set_state(name, state) and self.oracle:
+            device = self.oracle_device(name)
+            if device and not self.oracle.wait_state(device, state, started - 1, time.time() + 5):
+                say(f"⚠ MQTT không thấy {name} báo {state} (có thể đã ở trạng thái này từ trước).")
+
+    def oracle_device(self, name: str):
+        if not self.oracle:
+            return None
+        return next((d for d in self.oracle.devices if d.name.casefold() == name.casefold()), None)
+
+    # Lịch sử ---------------------------------------------------------------
+    def history(self, name: str) -> list[HistoryEntry]:
+        """Mở Chi tiết → Lịch sử của thiết bị, đọc rồi quay lại Trang chủ."""
+        flows, device = self.flows, self.device
+        node, _, _ = self.card(name)
+        device.hold(node)
+        entry = device.scroll_to("mục Lịch sử", lambda n: flows.identified("device-history")(n)
+                                 or flows.labeled("Lịch sử")(n))
+        device.tap(entry)
+        device.wait("màn Lịch sử", lambda n: n.get("text", "").strip().casefold() == f"lịch sử {name}".casefold())
+        entries = []
+        for _ in range(3):
+            entries = parse_history(device.tree(), flows.PACKAGE, self.clock, name)
+            if entries:
+                break
+            time.sleep(1)
+        device.run("shell", "input", "keyevent", "4")
+        device.run("shell", "input", "keyevent", "4")
+        flows.select_tab(device, "home-tab")
+        return entries
+
+    def first_history(self, name: str, state: str, since: float, attempts: int = 3) -> HistoryEntry | None:
+        """Lần sớm nhất ``name`` chuyển sang ``state`` từ ``since`` (lịch sử mới nhất ở trên)."""
+        for attempt in range(attempts):
+            hits = [e for e in self.history(name) if e.state == state and e.epoch >= since]
+            if hits:
+                return min(hits, key=lambda e: e.epoch)
+            if attempt < attempts - 1:
+                say("Lịch sử chưa có bản ghi mới, đọc lại sau 5s.")
+                time.sleep(5)
+        return None
+
+    def wait_until(self, phone_epoch: float, label: str) -> None:
+        while (left := phone_epoch - self.clock.now()) > 0:
+            say(f"Chờ {label}: còn {left:.0f}s.")
+            time.sleep(min(15.0, left))
+
+
+# ── Kịch bản ─────────────────────────────────────────────────────────────
+def _judge(label: str, deviation: float, tolerance: float, source: str, extra: str = "") -> None:
+    if abs(deviation) > tolerance:
+        raise RuntimeError(f"{label} lệch {deviation:+.1f}s, vượt ±{tolerance:.0f}s (theo {source}){extra}.")
+    print(f"PASS: {label} lệch {deviation:+.1f}s, trong ±{tolerance:.0f}s (theo {source}){extra}.")
+
+
+def verify_timer_fire(flows, device, action: str, name: str, storage: str = "", oracle=None) -> None:
+    """Tạo hẹn giờ ``action`` cho ``name`` ở mốc phút tới, kiểm tra thiết bị đổi trạng thái đúng giờ."""
+    action = action.casefold()
+    run = Scenario(flows, device, oracle=oracle)
+    run.prepare(name, opposite(action))
+    slot, hhmm = run.clock.next_slot(TIMER_LEAD_S)
+    say(f"Hành động: tạo hẹn giờ {action} {name} lúc {hhmm}"
+        + (f", lưu {storage}" if storage else "") + f" (mốc {clock_text(slot)} theo giờ điện thoại).")
+    created_at = run.clock.now()
+    created = None
+    try:
+        created = flows.run_timer(device, "timer.create_device_timer", name, "", hhmm, action, storage)
+        margin = slot - run.clock.now()
+        if margin < 15:
+            raise RuntimeError(f"Tạo hẹn giờ mất {run.clock.now() - created_at:.0f}s, chỉ còn {margin:.0f}s tới mốc; "
+                               "tăng ARTEMIS_TIMER_LEAD_S rồi chạy lại.")
+        run.wait_until(slot + TIMER_TOLERANCE_S + 5, f"mốc {hhmm} + {TIMER_TOLERANCE_S:.0f}s")
+    finally:
+        if created:
+            try:
+                flows.run_timer(device, "timer.delete_device_timer", name, hhmm, "", "", "")
+                say("Dọn dẹp: đã xoá hẹn giờ vừa tạo.")
+            except RuntimeError as error:
+                say(f"⚠ Dọn dẹp: chưa xoá được hẹn giờ {hhmm} ({error}). Xoá tay nếu còn.")
+            device.run("shell", "input", "keyevent", "4")
+            device.run("shell", "input", "keyevent", "4")
+
+    early = slot - TIMER_TOLERANCE_S
+    target = run.oracle_device(name)
+    if target is not None:
+        event = oracle.first_state(target, action, created_at - run.clock.offset)
+        if event is None:
+            gap = " (MQTT có lúc mất kết nối)" if oracle.offline_during(created_at - run.clock.offset, time.time()) else ""
+            raise RuntimeError(f"MQTT không thấy {name} chuyển sang {action} sau khi tạo hẹn giờ{gap}.")
+        deviation = event.t + run.clock.offset - slot
+        _judge(f"hẹn giờ {action} {name} lúc {hhmm}", deviation, TIMER_TOLERANCE_S, "MQTT")
+        return
+
+    entry = run.first_history(name, action, created_at - 2)
+    if entry is None:
+        raise RuntimeError(f"Lịch sử không có lần {name} chuyển sang {action} sau khi tạo hẹn giờ: hẹn giờ không chạy.")
+    if entry.epoch < early:
+        raise RuntimeError(f"{name} chuyển {action} lúc {clock_text(entry.epoch)}, trước mốc {hhmm} quá "
+                           f"{TIMER_TOLERANCE_S:.0f}s ({entry.text}).")
+    _judge(f"hẹn giờ {action} {name} lúc {hhmm}", entry.epoch - slot, TIMER_TOLERANCE_S,
+           "Lịch sử thiết bị", f"; ghi nhận {clock_text(entry.epoch)} · {entry.text}")
+
+
+def _scene_row(flows, device, scene: str) -> str:
+    matches = []
+    for row in device.tree().iter("node"):
+        resource = row.get("resource-id", "").rsplit("/", 1)[-1]
+        if row.get("package") != flows.PACKAGE or not resource.startswith("scene-open-"):
+            continue
+        if any(child.get("text", "").strip().casefold() == scene.casefold() for child in row.iter("node")):
+            matches.append(resource.removeprefix("scene-open-"))
+    if len(matches) != 1:
+        raise RuntimeError(f"Cần đúng một ngữ cảnh tên {scene!r} trên danh sách (thấy {len(matches)}).")
+    return matches[0]
+
+
+def verify_scene_press(flows, device, scene: str, action: str, target: str, oracle=None) -> None:
+    """Chạm chạy ngữ cảnh ``scene``, kiểm tra ``target`` chuyển ``action`` trong 5s."""
+    action = action.casefold()
+    run = Scenario(flows, device, oracle=oracle)
+    run.prepare(target, opposite(action))
+    flows.select_tab(device, "scenes-tab")
+    scene_id = _scene_row(flows, device, scene)
+    button = device.wait("nút chạy ngữ cảnh", flows.identified(f"scene-run-{scene_id}"))
+    tapped = run.clock.now()
+    device.tap(button)
+    say(f"Kích hoạt: chạy ngữ cảnh {scene} lúc {clock_text(tapped)}.")
+    time.sleep(SCENE_TOLERANCE_S + 2)
+    flows.select_tab(device, "home-tab")
+    _judge_reaction(run, target, action, tapped, f"ngữ cảnh {scene} → {target} {action}")
+
+
+def verify_scene_automation(flows, device, trigger: str, trigger_state: str, target: str, action: str,
+                            oracle=None) -> None:
+    """Đổi ``trigger`` sang ``trigger_state``, kiểm tra ngữ cảnh tự động làm ``target`` chuyển ``action`` trong 5s."""
+    trigger_state, action = trigger_state.casefold(), action.casefold()
+    run = Scenario(flows, device, oracle=oracle)
+    run.prepare(target, opposite(action))
+    run.prepare(trigger, opposite(trigger_state))
+    time.sleep(3)  # để mọi phản ứng của bước chuẩn bị kết thúc trước khi kích hoạt
+    tapped = run.set_state(trigger, trigger_state)
+    say(f"Kích hoạt: {trigger} {trigger_state} lúc {clock_text(tapped)}.")
+    time.sleep(SCENE_TOLERANCE_S + 2)
+    # Mốc kích hoạt chuẩn là lúc chính thiết bị điều kiện được ghi nhận đổi trạng thái.
+    source = run.oracle_device(trigger)
+    if source is not None:
+        event = oracle.first_state(source, trigger_state, tapped - run.clock.offset - 1)
+        if event:
+            tapped = event.t + run.clock.offset
+    else:
+        entry = run.first_history(trigger, trigger_state, tapped - 2)
+        if entry is None:
+            raise RuntimeError(f"Lịch sử không ghi nhận {trigger} {trigger_state}: chưa kích hoạt được điều kiện.")
+        tapped = entry.epoch
+    _judge_reaction(run, target, action, tapped, f"tự động {trigger} {trigger_state} → {target} {action}")
+
+
+def _judge_reaction(run: Scenario, target: str, action: str, since: float, label: str) -> None:
+    device = run.oracle_device(target)
+    if device is not None:
+        event = run.oracle.first_state(device, action, since - run.clock.offset - 1)
+        if event is None:
+            raise RuntimeError(f"MQTT không thấy {target} chuyển {action} sau khi kích hoạt.")
+        _judge(label, event.t + run.clock.offset - since, SCENE_TOLERANCE_S, "MQTT")
+        return
+    entry = run.first_history(target, action, since - 1)
+    if entry is None:
+        raise RuntimeError(f"Lịch sử không có lần {target} chuyển {action} sau khi kích hoạt: ngữ cảnh không chạy.")
+    # Lịch sử chỉ tới giây: độ trễ đo được có sai số ±1s.
+    _judge(label, entry.epoch - since, SCENE_TOLERANCE_S, "Lịch sử thiết bị",
+           f"; ghi nhận {clock_text(entry.epoch)} · {entry.text} · sai số ±1s")
+
+
+# ── Oracle MQTT tuỳ chọn ─────────────────────────────────────────────────
+def start_oracle(names: list[str]):
+    """Recorder MQTT cho các thiết bị, hoặc None nếu chưa cấu hình (dùng Lịch sử thay thế)."""
+    if os.getenv("ARTEMIS_ORACLE", "auto") == "history":
+        return None
+    try:
+        try:
+            import hunonic_oracle as oracle_module
+        except ImportError:
+            from apps.test_console import hunonic_oracle as oracle_module
+        config = oracle_module.OracleConfig.from_env()
+        cloud = oracle_module.HunonicCloud(config)
+        devices = [cloud.find(name) for name in names]
+        recorder = oracle_module.Recorder(config, devices).start()
+    except Exception as error:  # noqa: BLE001 - MQTT là nguồn bổ sung, Lịch sử vẫn đo được
+        if os.getenv("ARTEMIS_ORACLE") == "mqtt":
+            raise RuntimeError(f"Oracle MQTT bắt buộc nhưng không dùng được: {error}") from error
+        say(f"Oracle: dùng Lịch sử thiết bị (MQTT chưa dùng được: {error}).")
+        return None
+    say(f"Oracle: MQTT {config.mqtt_host} cho {', '.join(names)}.")
+    return recorder

@@ -963,6 +963,7 @@ class Runner:
         # đừng ghép kiến thức lần nữa (xem ARTEMIS_KB_PRESUPPLIED).
         override = req.prompt_override.strip()
         source, recipe_workflow, digest, trusted_ids = req.profile, "", "", []
+        max_seconds = req.max_seconds
         if req.profile == "fixed":
             if package != "com.iot.hunonic" or not req.serial.strip():
                 raise RuntimeError("Chế độ Test ID yêu cầu chọn app Hunonic và thiết bị Android.")
@@ -981,6 +982,11 @@ class Runner:
                 workflow, arguments = resolve_goal(goal, fixed_workflow_hint(goal))
                 verified = store.verified_recipe(workflow)
                 source = "recipe" if verified else "python"
+                from fixed_hunonic import SCENARIO_WORKFLOWS
+
+                if workflow in SCENARIO_WORKFLOWS:
+                    # Chờ tới mốc hẹn giờ + đọc Lịch sử: cần hơn 5 phút mặc định.
+                    source, max_seconds = "scenario", max(req.max_seconds, 600)
                 if verified:
                     recipe_workflow, digest = workflow, store.recipe_hash(verified)
             override = ""
@@ -1019,7 +1025,7 @@ class Runner:
                 package=package,
                 serial=req.serial.strip(),
                 test_name=test_name,
-                max_seconds=req.max_seconds,
+                max_seconds=max_seconds,
                 log_path=str(log_path),
                 source=source,
                 recipe_workflow=recipe_workflow,
@@ -1716,6 +1722,7 @@ SOURCE_LABELS = {
     "recipe": "Recipe Test ID đã duyệt · 0 token",
     "recipe-draft": "Chạy thử bản nháp recipe · 0 token",
     "python": "Kịch bản Test ID Python · 0 token",
+    "scenario": "Kịch bản kiểm tra theo thời gian · 0 token",
     "fixed": "Kịch bản Test ID · 0 token",
     "pro-slim": "Pro · Planner rút gọn theo workflow KB",
     "pro": "Pro · Planner đầy đủ",
