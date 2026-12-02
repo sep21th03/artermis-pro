@@ -358,12 +358,41 @@ class Device:
             except OSError:
                 print("Không lưu được ảnh bước Test ID.", file=sys.stderr)
 
+    def app_version(self):
+        if not hasattr(self, "_version"):
+            try:
+                output = self.run("shell", "dumpsys", "package", PACKAGE)
+                match = re.search(r"versionName=(\S+)", output)
+                self._version = match.group(1) if match else ""
+            except (subprocess.SubprocessError, OSError):
+                self._version = ""
+        return self._version
+
+    def annotator(self):
+        """Gắn testID ảo (bảng định vị sinh từ source) cho APK build không có testID."""
+        if not hasattr(self, "_annotator"):
+            self._annotator = None
+            try:
+                import virtual_ids
+            except ImportError:
+                from apps.test_console import virtual_ids
+            if virtual_ids.mode() != "native":
+                locators, label = virtual_ids.load(self.app_version())
+                if locators:
+                    self._annotator = virtual_ids.Annotator(locators, PACKAGE)
+                    print(f"Bảng định vị testID ảo: {label} · chế độ {virtual_ids.mode()}", flush=True)
+        return self._annotator
+
     def tree(self):
         path = "/data/local/tmp/artemis-fixed-ui.xml"
         for attempt in range(3):
             try:
                 self.run("shell", "uiautomator", "dump", path)
-                return ET.fromstring(self.run("exec-out", "cat", path))
+                root = ET.fromstring(self.run("exec-out", "cat", path))
+                annotator = self.annotator()
+                if annotator is not None:
+                    annotator.apply(root)
+                return root
             except (subprocess.SubprocessError, ET.ParseError) as error:
                 if attempt == 2:
                     raise RuntimeError("Không đọc được cây UI Android sau 3 lần thử.") from error
@@ -396,20 +425,31 @@ class Device:
         self.run("shell", "input", "keyevent", "123", *["67"] * len(node.get("text", "")))
         self.run("shell", "input", "text", value)
 
-    def scroll_to(self, description, selector):
+    def scroll_to(self, description, selector, swipes=6):
+        """Cuộn xuống tới khi thấy hoặc hết danh sách, rồi cuộn ngược lên (danh sách có thể
+        đang dừng ở giữa/cuối từ lần trước)."""
         width, height = map(int, re.search(r"(\d+)x(\d+)", self.run("shell", "wm", "size").splitlines()[-1]).groups())
         x = str(width // 2)
-        for attempt in range(6):
-            match = next(filter(selector, self.nodes()), None)
-            if match:
-                return match
-            if attempt < 5:
-                self.run("shell", "input", "swipe", x, str(height * 4 // 5), x, str(height // 3), "350")
+        downward = (x, str(height * 4 // 5), x, str(height // 3))
+        upward = (x, str(height // 3), x, str(height * 4 // 5))
+        for direction in (downward, upward):
+            previous = None
+            for attempt in range(swipes):
+                nodes = self.nodes()
+                match = next(filter(selector, nodes), None)
+                if match:
+                    return match
+                signature = tuple(node.get("text", "") for node in nodes)
+                if signature == previous:
+                    break  # hết danh sách theo chiều này
+                previous = signature
+                self.run("shell", "input", "swipe", *direction, "350")
         raise RuntimeError(f"Không tìm thấy {description} sau khi cuộn")
 
 
 def identified(test_id):
-    return lambda node: node.get("resource-id", "").rsplit("/", 1)[-1] == test_id
+    return lambda node: (node.get("resource-id", "").rsplit("/", 1)[-1] == test_id
+                         or test_id in node.get("artemis-ids", "").split())
 
 
 def labeled(label):

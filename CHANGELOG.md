@@ -4,6 +4,18 @@
 
 ### Added
 
+- **testID ảo: bộ test chạy trên APK không có testID.** `scripts/kb_extract_locators.py` đọc source
+  app (thư mục làm việc hoặc `--ref`), đổi mỗi `testID` thành chữ hiển thị (`translate(key)` → `vi.json`,
+  chữ trên props/object literal) hoặc ký tự icon font (glyphmap của react-native-vector-icons; tab theo
+  `getIconTab`), ghi `kb/locators/hunonic-<versionName>.json`. `--apk-version` lấy chữ từ đúng commit
+  mang phiên bản APK (testID vẫn lấy từ nhánh test). Bản 4.0.30: 53/58 testID cố định suy ra được, 11
+  dạng mẫu bản ghi động. `apps/test_console/virtual_ids.py` gắn id ảo vào cây UI sau mỗi lần dump (nút
+  bấm gần nhất chứa chữ/icon; chữ khớp nhiều nút thì không đoán), cùng một lần dump nên **cùng tốc độ,
+  0 token**. Đo trên máy thật với `ARTEMIS_TESTID_MODE=virtual` (bỏ hết testID gốc): mở Thông báo
+  20,7s (testID gốc 20,7s), Quản lý nhà, Quản lý thiết bị chia sẻ, tab Phòng đều ĐẠT. Thẻ thiết bị
+  không có testID được nhận theo tên + dòng trạng thái.
+- `scroll_to` (flow Python và recipe) cuộn xuống tới hết danh sách rồi cuộn ngược lên: danh sách đang
+  dừng ở cuối từ lần trước không còn làm "không tìm thấy" sai.
 - **Kịch bản kiểm tra theo thời gian (Test ID, 0 token): hẹn giờ chạy đúng giờ (±10s), ngữ cảnh
   phản ứng trong 5s.** `apps/test_console/hunonic_scenarios.py`: chuẩn bị trạng thái *ngược* → tạo hẹn
   giờ ở mốc phút tới (≥90s, theo đồng hồ điện thoại) → chờ → chấm độ lệch → luôn xoá hẹn giờ. Câu lệnh:

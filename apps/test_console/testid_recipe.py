@@ -292,16 +292,18 @@ class RecipeRunner:
         self._cached: tuple[str, dict] | None = None
 
     # Tìm phần tử -----------------------------------------------------------
-    def find(self, target: dict) -> list[dict]:
+    def find(self, target: dict, tree=None) -> list[dict]:
         """Các nút khớp target trong một lần dump (theo thứ tự cây UI)."""
         found = []
-        for element in self.device.tree().iter("node"):
+        for element in (tree if tree is not None else self.device.tree()).iter("node"):
             if element.get("package") != self.package:
                 continue
             resource = _resource(element)
-            if "id" in target and resource != target["id"]:
+            virtual = element.get("artemis-ids", "").split()
+            if "id" in target and resource != target["id"] and target["id"] not in virtual:
                 continue
-            if "id_prefix" in target and not resource.startswith(target["id_prefix"]):
+            if "id_prefix" in target and not (resource.startswith(target["id_prefix"])
+                                              or any(i.startswith(target["id_prefix"]) for i in virtual)):
                 continue
             if "label" in target:
                 label = target["label"].strip()
@@ -330,12 +332,21 @@ class RecipeRunner:
         size = self.device.run("shell", "wm", "size").splitlines()[-1]
         width, height = map(int, re.search(r"(\d+)x(\d+)", size).groups())
         x = str(width // 2)
-        for attempt in range(self.scroll_attempts):
-            matches = self.find(target)
-            if matches:
-                return self._pick(target, matches)
-            if attempt < self.scroll_attempts - 1:
-                self.device.run("shell", "input", "swipe", x, str(height * 4 // 5), x, str(height // 3), "350")
+        downward = (x, str(height * 4 // 5), x, str(height // 3))
+        upward = (x, str(height // 3), x, str(height * 4 // 5))
+        # Cùng thuật toán với ``fixed_hunonic.Device.scroll_to``: xuống tới hết, rồi lên.
+        for direction in (downward, upward):
+            previous = None
+            for _ in range(self.scroll_attempts):
+                tree = self.device.tree()
+                matches = self.find(target, tree)
+                if matches:
+                    return self._pick(target, matches)
+                signature = tuple(el.get("text", "") for el in tree.iter("node") if el.get("package") == self.package)
+                if signature == previous:
+                    break
+                previous = signature
+                self.device.run("shell", "input", "swipe", *direction, "350")
         raise RecipeError(f"Không tìm thấy {_describe(target)} sau khi cuộn")
 
     def _node(self, target: dict, key: str) -> dict:

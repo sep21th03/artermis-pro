@@ -1,0 +1,940 @@
+{
+ "app": "com.iot.hunonic",
+ "version": "4.0.30",
+ "commit": "ace667035",
+ "dirty": true,
+ "static": {
+  "alarm-action": {
+   "id": "alarm-action",
+   "sources": [
+    "src/Components/Alarm/ViewAlarm/RegimesAlarm.js:998"
+   ],
+   "texts": [],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "TouchableOpacity"
+  },
+  "alarm-action-off": {
+   "id": "alarm-action-off",
+   "sources": [
+    "src/Components/Alarm/ViewAlarm/RegimesAlarm.js:501",
+    "src/Components/Alarm/ViewAlarm/RegimesAlarm.js:509"
+   ],
+   "texts": [
+    "Tắt"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "exact": true,
+   "keys": {
+    "Tắt": "off"
+   }
+  },
+  "alarm-action-on": {
+   "id": "alarm-action-on",
+   "sources": [
+    "src/Components/Alarm/ViewAlarm/RegimesAlarm.js:500",
+    "src/Components/Alarm/ViewAlarm/RegimesAlarm.js:508"
+   ],
+   "texts": [
+    "Bật"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "exact": true,
+   "keys": {
+    "Bật": "on"
+   }
+  },
+  "alarm-add": {
+   "id": "alarm-add",
+   "sources": [
+    "src/Components/Alarm/ListAlarm.js:2343",
+    "src/Components/Alarm/ListAlarm.js:2427"
+   ],
+   "texts": [],
+   "glyphs": [
+    "󰐕"
+   ],
+   "pressable": true,
+   "tag": "TouchableOpacity"
+  },
+  "alarm-delete": {
+   "id": "alarm-delete",
+   "sources": [
+    "src/Components/Alarm/EditAlarmNew.js:2416"
+   ],
+   "texts": [],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "AppBar",
+   "via_prop": "deleteTestID"
+  },
+  "alarm-delete-dialog": {
+   "id": "alarm-delete-dialog",
+   "sources": [
+    "src/Components/Alarm/EditAlarmNew.js:2657"
+   ],
+   "texts": [
+    "Xoá hẹn giờ",
+    "Bạn có chắc chắn xoá hẹn giờ này?"
+   ],
+   "glyphs": [],
+   "pressable": false,
+   "tag": "ModalDelete",
+   "keys": {
+    "Xoá hẹn giờ": "alarm.deleteAlarm",
+    "Bạn có chắc chắn xoá hẹn giờ này?": "alarm.messageDeleteAlarm"
+   },
+   "exact": true
+  },
+  "alarm-save": {
+   "id": "alarm-save",
+   "sources": [
+    "src/Components/Alarm/EditAlarmNew.js:1824"
+   ],
+   "texts": [
+    "Lưu lại"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "AppButton",
+   "keys": {
+    "Lưu lại": "save"
+   },
+   "exact": true
+  },
+  "alarm-storage": {
+   "id": "alarm-storage",
+   "sources": [
+    "src/Components/Alarm/EditAlarmNew.js:2427"
+   ],
+   "texts": [
+    "Nơi lưu"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "CardSection",
+   "keys": {
+    "Nơi lưu": "alarm.saveStorageLocal"
+   },
+   "exact": true
+  },
+  "alarm-storage-device": {
+   "id": "alarm-storage-device",
+   "sources": [
+    "src/Components/Alarm/EditAlarmNew.js:2744"
+   ],
+   "texts": [
+    "Lưu dưới thiết bị"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "exact": true,
+   "keys": {
+    "Lưu dưới thiết bị": "alarm.saveToHS"
+   }
+  },
+  "alarm-storage-server": {
+   "id": "alarm-storage-server",
+   "sources": [
+    "src/Components/Alarm/EditAlarmNew.js:2745"
+   ],
+   "texts": [
+    "Lưu lên server"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "exact": true,
+   "keys": {
+    "Lưu lên server": "alarm.saveToServerText"
+   }
+  },
+  "alarm-time": {
+   "id": "alarm-time",
+   "sources": [
+    "src/Components/Alarm/EditAlarmNew.js:2510"
+   ],
+   "texts": [
+    "Thời gian (giờ : phút)",
+    "HH:mm"
+   ],
+   "glyphs": [],
+   "pressable": false,
+   "tag": "TextInput",
+   "keys": {
+    "Thời gian (giờ : phút)": "timeSelect"
+   },
+   "exact": true
+  },
+  "alarm-time-apply": {
+   "id": "alarm-time-apply",
+   "sources": [
+    "src/Components/Alarm/EditAlarmNew.js:2521"
+   ],
+   "texts": [
+    "Xác nhận"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "AppButton",
+   "keys": {
+    "Xác nhận": "confirm"
+   },
+   "exact": true
+  },
+  "auth-forgot-password": {
+   "id": "auth-forgot-password",
+   "sources": [
+    "src/Components/Auth/LoginScreen.js:767"
+   ],
+   "texts": [
+    "Quên mật khẩu"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "TextButton",
+   "keys": {
+    "Quên mật khẩu": "forgotPassword"
+   },
+   "exact": true
+  },
+  "auth-login-password": {
+   "id": "auth-login-password",
+   "sources": [
+    "src/Components/Auth/LoginScreen.js:734"
+   ],
+   "texts": [
+    "Mật khẩu"
+   ],
+   "glyphs": [],
+   "pressable": false,
+   "tag": "PasswordInput",
+   "keys": {
+    "Mật khẩu": "password"
+   },
+   "exact": true
+  },
+  "auth-login-phone": {
+   "id": "auth-login-phone",
+   "sources": [
+    "src/Components/Auth/LoginScreen.js:660"
+   ],
+   "texts": [
+    "Số điện thoại"
+   ],
+   "glyphs": [],
+   "pressable": false,
+   "tag": "TextInputPhoneFormLogin",
+   "keys": {
+    "Số điện thoại": "phone"
+   },
+   "exact": true
+  },
+  "auth-login-submit": {
+   "id": "auth-login-submit",
+   "sources": [
+    "src/Components/Auth/LoginScreen.js:777"
+   ],
+   "texts": [
+    "Đăng nhập"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "AppButton",
+   "keys": {
+    "Đăng nhập": "login"
+   },
+   "exact": true
+  },
+  "auth-logout-dialog": {
+   "id": "auth-logout-dialog",
+   "sources": [
+    "src/Components/HomeTab/MenuScreen.js:1075"
+   ],
+   "texts": [
+    "Đăng xuất",
+    "Bạn có chắc chắn muốn đăng xuất không?"
+   ],
+   "glyphs": [],
+   "pressable": false,
+   "tag": "ModalYesNo",
+   "keys": {
+    "Đăng xuất": "logout",
+    "Bạn có chắc chắn muốn đăng xuất không?": "logoutMessage"
+   },
+   "exact": true
+  },
+  "auth-recovery-submit": {
+   "id": "auth-recovery-submit",
+   "sources": [
+    "src/Components/Auth/ForgotPasswordScreen.js:586"
+   ],
+   "texts": [
+    "Gửi mã OTP"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "AppButton",
+   "keys": {
+    "Gửi mã OTP": "sendOTPCode"
+   },
+   "exact": true
+  },
+  "auth-register": {
+   "id": "auth-register",
+   "sources": [
+    "src/Components/Auth/LoginScreen.js:797"
+   ],
+   "texts": [
+    "Đăng ký ngay"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "TouchableOpacity",
+   "keys": {
+    "Đăng ký ngay": "registerNow"
+   }
+  },
+  "auth-register-submit": {
+   "id": "auth-register-submit",
+   "sources": [
+    "src/Components/Auth/RegisterScreen.js:654"
+   ],
+   "texts": [
+    "Đăng ký"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "AppButton",
+   "keys": {
+    "Đăng ký": "register"
+   },
+   "exact": true
+  },
+  "auth-register-verify-account": {
+   "id": "auth-register-verify-account",
+   "sources": [
+    "src/Components/Auth/RegisterScreen.js:777",
+    "src/Components/Auth/RegisterScreen.js:955"
+   ],
+   "texts": [
+    "Gửi mã OTP"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "AppButton",
+   "keys": {
+    "Gửi mã OTP": "sendOTPCode"
+   },
+   "exact": true
+  },
+  "auth-saved-accounts": {
+   "id": "auth-saved-accounts",
+   "sources": [
+    "src/Components/Auth/LoginScreen.js:706"
+   ],
+   "texts": [],
+   "glyphs": [
+    ""
+   ],
+   "pressable": true,
+   "tag": "TouchableOpacity"
+  },
+  "device-picker-done": {
+   "id": "device-picker-done",
+   "sources": [
+    "src/SelectDevice/SelectDevice.js:152"
+   ],
+   "texts": [
+    "Xong"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "AppButton",
+   "keys": {
+    "Xong": "done"
+   },
+   "exact": true
+  },
+  "device-timers": {
+   "id": "device-timers",
+   "sources": [
+    "src/Components/DetailScreen/InfoDeviceScreen.js:1802",
+    "src/Components/DetailScreen/InfoDeviceScreenCommonView.js:1373"
+   ],
+   "texts": [
+    "Hẹn giờ",
+    "Chức năng không khả dụng khi đang chạy chế độ auto"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "MenuItem",
+   "keys": {
+    "Hẹn giờ": "timer",
+    "Chức năng không khả dụng khi đang chạy chế độ auto": "buoy.functionOnlyRunWhenModeAuto"
+   },
+   "exact": true
+  },
+  "home-menu-tab": {
+   "id": "home-menu-tab",
+   "sources": [
+    "src/Components/HomeTab/HomeTabs.js:333"
+   ],
+   "texts": [],
+   "glyphs": [
+    "󰍜"
+   ],
+   "pressable": true
+  },
+  "home-tab": {
+   "id": "home-tab",
+   "sources": [
+    "src/Components/HomeTab/HomeTabs.js:315"
+   ],
+   "texts": [],
+   "glyphs": [
+    "󰋜"
+   ],
+   "pressable": true
+  },
+  "house-action-delete": {
+   "id": "house-action-delete",
+   "sources": [
+    "src/Components/House/ListHouse.js:263"
+   ],
+   "texts": [
+    "Xoá nhà"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "exact": true,
+   "keys": {
+    "Xoá nhà": "deleteHouse"
+   }
+  },
+  "house-action-edit": {
+   "id": "house-action-edit",
+   "sources": [
+    "src/Components/House/ListHouse.js:195"
+   ],
+   "texts": [
+    "Đổi thông tin"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "exact": true,
+   "keys": {
+    "Đổi thông tin": "changerInfoHouse"
+   }
+  },
+  "house-action-leave-shared": {
+   "id": "house-action-leave-shared",
+   "sources": [
+    "src/Components/House/ListHouse.js:282"
+   ],
+   "texts": [
+    "Xoá nhà"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "exact": true,
+   "keys": {
+    "Xoá nhà": "deleteHouse"
+   }
+  },
+  "house-action-set-default": {
+   "id": "house-action-set-default",
+   "sources": [
+    "src/Components/House/ListHouse.js:208"
+   ],
+   "texts": [
+    "Đặt làm nhà mặc định",
+    "Nhà đã là nhà mặc định"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "exact": true,
+   "keys": {
+    "Đặt làm nhà mặc định": "setDefaultHouse",
+    "Nhà đã là nhà mặc định": "houseIsDefault"
+   }
+  },
+  "house-action-share": {
+   "id": "house-action-share",
+   "sources": [
+    "src/Components/House/ListHouse.js:222"
+   ],
+   "texts": [
+    "Chia sẻ nhà"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "exact": true,
+   "keys": {
+    "Chia sẻ nhà": "shareHouse"
+   }
+  },
+  "house-form-address": {
+   "id": "house-form-address",
+   "sources": [
+    "src/Components/House/AddHouseScreen.js:278"
+   ],
+   "texts": [
+    "Nhập địa chỉ nhà"
+   ],
+   "glyphs": [],
+   "pressable": false,
+   "tag": "TextInput",
+   "keys": {
+    "Nhập địa chỉ nhà": "hindHouseAddressNew"
+   },
+   "exact": true
+  },
+  "house-form-name": {
+   "id": "house-form-name",
+   "sources": [
+    "src/Components/House/AddHouseScreen.js:224"
+   ],
+   "texts": [
+    "Nhập tên nhà"
+   ],
+   "glyphs": [],
+   "pressable": false,
+   "tag": "TextInput",
+   "keys": {
+    "Nhập tên nhà": "addHouseScreenNamePlaceholder"
+   },
+   "exact": true
+  },
+  "house-form-save": {
+   "id": "house-form-save",
+   "sources": [
+    "src/Components/House/AddHouseScreen.js:354"
+   ],
+   "texts": [
+    "Lưu lại",
+    "Thêm nhà mới"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "AppButton",
+   "keys": {
+    "Lưu lại": "save",
+    "Thêm nhà mới": "addHouseScreenSubmit"
+   },
+   "exact": true
+  },
+  "house-management-header": {
+   "id": "house-management-header",
+   "sources": [
+    "src/Components/DeviceShare/ManagerShareHouse/ManagerShareHouseScreen.js:80"
+   ],
+   "texts": [
+    "Quản lý nhà"
+   ],
+   "glyphs": [
+    "󰐕",
+    "󰒗"
+   ],
+   "pressable": true,
+   "tag": "AppBar",
+   "keys": {
+    "Quản lý nhà": "houseManagement"
+   },
+   "exact": true
+  },
+  "menu-logout": {
+   "id": "menu-logout",
+   "sources": [
+    "src/Components/HomeTab/MenuScreen.js:1064"
+   ],
+   "texts": [
+    "Đăng xuất"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "MenuItem",
+   "keys": {
+    "Đăng xuất": "logout"
+   },
+   "exact": true
+  },
+  "menu-manage-houses": {
+   "id": "menu-manage-houses",
+   "sources": [
+    "src/Components/HomeTab/MenuScreen.js:745"
+   ],
+   "texts": [
+    "Quản lý nhà"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "MenuItem",
+   "keys": {
+    "Quản lý nhà": "houseManagement"
+   },
+   "exact": true
+  },
+  "menu-manage-shared-devices": {
+   "id": "menu-manage-shared-devices",
+   "sources": [
+    "src/Components/HomeTab/MenuScreen.js:756"
+   ],
+   "texts": [
+    "Quản lý thiết bị chia sẻ"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "MenuItem",
+   "keys": {
+    "Quản lý thiết bị chia sẻ": "shareDeviceManager"
+   },
+   "exact": true
+  },
+  "menu-notifications": {
+   "id": "menu-notifications",
+   "sources": [
+    "src/Components/HomeTab/MenuScreen.js:540"
+   ],
+   "texts": [
+    "Thông báo"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "MenuItem",
+   "keys": {
+    "Thông báo": "notificationText"
+   },
+   "exact": true
+  },
+  "menu-share-multiple-devices": {
+   "id": "menu-share-multiple-devices",
+   "sources": [
+    "src/Components/HomeTab/MenuScreen.js:766"
+   ],
+   "texts": [
+    "Chia sẻ nhiều thiết bị"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "MenuItem",
+   "keys": {
+    "Chia sẻ nhiều thiết bị": "shareMultipleDevices"
+   },
+   "exact": true
+  },
+  "notifications-header": {
+   "id": "notifications-header",
+   "sources": [
+    "src/Components/NotificationCenter/TabNotifyScreen.js:77"
+   ],
+   "texts": [
+    "Thông báo"
+   ],
+   "glyphs": [],
+   "pressable": false,
+   "tag": "AppBar",
+   "keys": {
+    "Thông báo": "notifyCenter"
+   },
+   "exact": true
+  },
+  "room-create-cancel": {
+   "id": "room-create-cancel",
+   "sources": [
+    "src/Components/HomeTab/RoomScreenNew.js:348"
+   ],
+   "texts": [
+    "Huỷ"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "TouchableOpacity",
+   "keys": {
+    "Huỷ": "cancel"
+   }
+  },
+  "room-create-save": {
+   "id": "room-create-save",
+   "sources": [
+    "src/Components/HomeTab/RoomScreenNew.js:363"
+   ],
+   "texts": [
+    "Được nhập tối đa 100 ký tự"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "TouchableOpacity",
+   "keys": {
+    "Được nhập tối đa 100 ký tự": "maxTextInput"
+   },
+   "exact": true
+  },
+  "room-edit-save": {
+   "id": "room-edit-save",
+   "sources": [
+    "src/Components/Room/EditRoom.js:832"
+   ],
+   "texts": [
+    "Lưu chỉnh sửa"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "AppButton",
+   "keys": {
+    "Lưu chỉnh sửa": "saveEdit"
+   },
+   "exact": true
+  },
+  "rooms-add": {
+   "id": "rooms-add",
+   "sources": [
+    "src/Components/HomeTab/RoomScreenNew.js:155"
+   ],
+   "texts": [],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "TouchableOpacity"
+  },
+  "rooms-all-devices": {
+   "id": "rooms-all-devices",
+   "sources": [
+    "src/Components/HomeTab/RoomScreenNew.js:180"
+   ],
+   "texts": [
+    "Thiết bị đang bật"
+   ],
+   "glyphs": [
+    "󰾰",
+    "󰅂"
+   ],
+   "pressable": true,
+   "tag": "TouchableOpacity",
+   "keys": {
+    "Thiết bị đang bật": "allDevices"
+   }
+  },
+  "rooms-sort": {
+   "id": "rooms-sort",
+   "sources": [
+    "src/Components/HomeTab/RoomScreenNew.js:138"
+   ],
+   "texts": [],
+   "glyphs": [
+    "󰢻"
+   ],
+   "pressable": true,
+   "tag": "TouchableOpacity"
+  },
+  "rooms-tab": {
+   "id": "rooms-tab",
+   "sources": [
+    "src/Components/HomeTab/HomeTabs.js:320"
+   ],
+   "texts": [],
+   "glyphs": [
+    "󰕰"
+   ],
+   "pressable": true
+  },
+  "scene-action-device": {
+   "id": "scene-action-device",
+   "sources": [
+    "src/Components/Collection/CollectionBase/EditCollectionBase.js:448"
+   ],
+   "texts": [
+    "Chọn thiết bị"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "exact": true,
+   "keys": {
+    "Chọn thiết bị": "selectDevice"
+   }
+  },
+  "scene-add-action": {
+   "id": "scene-add-action",
+   "sources": [
+    "src/Components/Collection/CollectionBase/EditCollectionBase.js:318"
+   ],
+   "texts": [],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "Action",
+   "via_prop": "addActionTestID"
+  },
+  "scene-create": {
+   "id": "scene-create",
+   "sources": [
+    "src/Components/HomeTab/CollectionScreen.js:1176"
+   ],
+   "texts": [],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "RefreshControl",
+   "via_prop": "rightIconTestID"
+  },
+  "scene-create-press-custom": {
+   "id": "scene-create-press-custom",
+   "sources": [
+    "src/Components/HomeTab/CollectionScreen.js:598"
+   ],
+   "texts": [
+    "Tuỳ chỉnh"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "exact": true,
+   "keys": {
+    "Tuỳ chỉnh": "camera.custom"
+   }
+  },
+  "scene-name": {
+   "id": "scene-name",
+   "sources": [
+    "src/Components/Collection/CollectionBase/EditCollectionBase.js:302"
+   ],
+   "texts": [
+    "Tên ngữ cảnh"
+   ],
+   "glyphs": [],
+   "pressable": false,
+   "tag": "InputText",
+   "keys": {
+    "Tên ngữ cảnh": "nameCollection"
+   },
+   "exact": true
+  },
+  "scene-save": {
+   "id": "scene-save",
+   "sources": [
+    "src/Components/Collection/CollectionBase/EditCollectionBase.js:380"
+   ],
+   "texts": [
+    "Lưu chỉnh sửa",
+    "Lưu ngữ cảnh"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "AppButton",
+   "keys": {
+    "Lưu chỉnh sửa": "saveEdit",
+    "Lưu ngữ cảnh": "saveCollection"
+   },
+   "exact": true
+  },
+  "scenes-tab": {
+   "id": "scenes-tab",
+   "sources": [
+    "src/Components/HomeTab/HomeTabs.js:323"
+   ],
+   "texts": [],
+   "glyphs": [
+    ""
+   ],
+   "pressable": true
+  },
+  "shared-devices-header": {
+   "id": "shared-devices-header",
+   "sources": [
+    "src/Components/DeviceShare/ManageShareDeviceScreen.js:65"
+   ],
+   "texts": [
+    "Quản lý thiết bị chia sẻ"
+   ],
+   "glyphs": [],
+   "pressable": false,
+   "tag": "AppBar",
+   "keys": {
+    "Quản lý thiết bị chia sẻ": "shareDeviceManager"
+   },
+   "exact": true
+  },
+  "timer-add": {
+   "id": "timer-add",
+   "sources": [
+    "src/Components/TimerLoop/TimerLoopListScreen.js:219"
+   ],
+   "texts": [],
+   "glyphs": [
+    "󰐕"
+   ],
+   "pressable": true,
+   "tag": "IconButton"
+  },
+  "timer-save": {
+   "id": "timer-save",
+   "sources": [
+    "src/Components/TimerLoop/TimerLoopAddScreen.js:769"
+   ],
+   "texts": [
+    "Lưu lại"
+   ],
+   "glyphs": [],
+   "pressable": true,
+   "tag": "AppButton",
+   "keys": {
+    "Lưu lại": "timerLoop.saveTimeLoop"
+   },
+   "exact": true
+  }
+ },
+ "dynamic": {
+  "action-sheet-option-": {
+   "prefix": "action-sheet-option-",
+   "file": "src/Modal/ActionSheetCustom.js",
+   "line": 246
+  },
+  "alarm-row-": {
+   "prefix": "alarm-row-",
+   "file": "src/Components/Alarm/ListAlarm.js",
+   "line": 609
+  },
+  "bottom-sheet-option-": {
+   "prefix": "bottom-sheet-option-",
+   "file": "src/Modal/BottomSheetCustom.js",
+   "line": 218
+  },
+  "device-card-": {
+   "prefix": "device-card-",
+   "file": "src/Components/Device/ItemDeviceNew.js",
+   "line": 1179
+  },
+  "device-picker-item-": {
+   "prefix": "device-picker-item-",
+   "file": "src/SelectDevice/ListDeviceSelect.js",
+   "line": 608
+  },
+  "device-type-": {
+   "prefix": "device-type-",
+   "file": "src/Components/Device/ItemDeviceNew.js",
+   "line": 1407
+  },
+  "house-actions-": {
+   "prefix": "house-actions-",
+   "file": "src/Components/House/ListHouse.js",
+   "line": 417
+  },
+  "house-select-": {
+   "prefix": "house-select-",
+   "file": "src/Components/House/ListHouse.js",
+   "line": 464
+  },
+  "scene-open-": {
+   "prefix": "scene-open-",
+   "file": "src/Components/Collection/CollectionPressList.js",
+   "line": 48
+  },
+  "scene-run-": {
+   "prefix": "scene-run-",
+   "file": "src/Components/Collection/CollectionPressList.js",
+   "line": 67
+  },
+  "timer-edit-": {
+   "prefix": "timer-edit-",
+   "file": "src/Components/TimerLoop/ItemViewTimer.js",
+   "line": 123
+  }
+ }
+}

@@ -185,11 +185,13 @@ def test_scroll_then_tap_reuses_the_found_node():
     assert device.current == "notifications"
 
 
-def test_scroll_gives_up_after_six_dumps():
+def test_scroll_stops_at_the_end_of_the_list_then_tries_upwards():
     device = menu_world()
     with pytest.raises(recipes.RecipeError, match="sau khi cuộn"):
         run(device, recipe({"op": "scroll_to", "id": "missing"}, {"op": "wait", "id": "x"}))
-    assert sum(1 for args in device.actions() if args[2] == "swipe") == 5
+    swipes = [args for args in device.actions() if args[2] == "swipe"]
+    # màn Home không cuộn được: xuống 1 lần thấy không đổi, lên 1 lần thấy không đổi
+    assert len(swipes) == 2 and int(swipes[0][4]) > int(swipes[0][6]) and int(swipes[-1][4]) < int(swipes[-1][6])
 
 
 def test_wait_reports_step_number_and_target():
