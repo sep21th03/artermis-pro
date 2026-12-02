@@ -114,6 +114,28 @@ def parse_history(tree, package: str, clock: PhoneClock, name: str = "") -> list
     return entries
 
 
+_ROOM_COUNT = re.compile(r"^Thiết bị \((\d+)\)$")
+
+
+def list_rooms(flows, device) -> list[str]:
+    """Tên các phòng có thiết bị, theo ô phòng trên tab Phòng ("<tên>" rồi "Thiết bị (n)")."""
+    flows.select_tab(device, "rooms-tab")
+    texts = [el.get("text", "").strip() for el in device.tree().iter("node")
+             if el.get("package") == flows.PACKAGE and el.get("text", "").strip()]
+    rooms = []
+    for previous, current in zip(texts, texts[1:]):
+        count = _ROOM_COUNT.match(current)
+        if count and int(count.group(1)) > 0 and previous not in rooms:
+            rooms.append(previous)
+    return rooms
+
+
+def open_room(flows, device, room: str) -> None:
+    flows.select_tab(device, "rooms-tab")
+    device.tap(device.scroll_to(f"phòng {room}", flows.labeled(room)))
+    device.wait(f"màn phòng {room}", lambda n: n.get("resource-id", "").rsplit("/", 1)[-1].startswith("device-card-"))
+
+
 class Scenario:
     """Thao tác dùng chung cho các kịch bản, trên ``fixed_hunonic.Device``."""
 
@@ -125,16 +147,43 @@ class Scenario:
 
     # Thẻ thiết bị trên Trang chủ/Phòng ------------------------------------
     def card(self, name: str):
-        flows = self.flows
-        match = flows.switch_card(self.device.tree(), name)
+        flows, device = self.flows, self.device
+        match = flows.switch_card(device.tree(), name)
         if not match:
-            flows.select_tab(self.device, "home-tab")
-            match = flows.switch_card(self.device.tree(), name)
+            flows.select_tab(device, "home-tab")
+            match = flows.switch_card(device.tree(), name)
         if not match:
-            raise RuntimeError(f"Không thấy thẻ thiết bị {name} trên Trang chủ. Mở đúng nhà trước khi chạy.")
+            # Trang chủ chỉ có "Thiết bị hay dùng"; danh sách đầy đủ nằm trong từng phòng.
+            for room in list_rooms(flows, device):
+                open_room(flows, device, room)
+                match = self._scan_for(name)
+                if match:
+                    break
+                device.run("shell", "input", "keyevent", "4")
+        if not match:
+            raise RuntimeError(f"Không thấy thẻ thiết bị {name} trong nhà đang mở.")
         if match[2] == "offline":
             raise RuntimeError(f"OFFLINE: {name} mất kết nối, không kiểm tra được.")
         return match
+
+    def _scan_for(self, name: str, swipes: int = 8):
+        """Cuộn danh sách hiện tại tới khi thấy thẻ ``name`` hoặc hết danh sách."""
+        size = self.device.run("shell", "wm", "size").splitlines()[-1]
+        width, height = map(int, re.search(r"(\d+)x(\d+)", size).groups())
+        previous = None
+        for _ in range(swipes):
+            tree = self.device.tree()
+            match = self.flows.switch_card(tree, name)
+            if match:
+                return match
+            ids = tuple(sorted(el.get("resource-id", "") for el in tree.iter("node")
+                               if "device-card-" in el.get("resource-id", "")))
+            if ids == previous:
+                return None
+            previous = ids
+            x = str(width // 2)
+            self.device.run("shell", "input", "swipe", x, str(height * 3 // 4), x, str(height // 3), "350")
+        return None
 
     def set_state(self, name: str, state: str) -> float:
         """Đặt trạng thái qua UI; trả giờ điện thoại ngay trước lần chạm (hoặc 0 nếu không cần chạm)."""
@@ -204,32 +253,69 @@ def _judge(label: str, deviation: float, tolerance: float, source: str, extra: s
     print(f"PASS: {label} lệch {deviation:+.1f}s, trong ±{tolerance:.0f}s (theo {source}){extra}.")
 
 
-def verify_timer_fire(flows, device, action: str, name: str, storage: str = "", oracle=None) -> None:
-    """Tạo hẹn giờ ``action`` cho ``name`` ở mốc phút tới, kiểm tra thiết bị đổi trạng thái đúng giờ."""
+#: Thời gian dành cho agent LLM tạo hẹn giờ khi form của thiết bị chưa có bộ thực thi Test ID.
+TIMER_AGENT_LEAD_S = float(os.getenv("ARTEMIS_TIMER_AGENT_LEAD_S", "420"))
+
+
+def _leave_to_list(flows, device) -> None:
+    """Thoát form dở dang về màn có thanh tab (không lưu gì)."""
+    for _ in range(4):
+        if any(map(flows.identified("home-tab"), device.nodes())):
+            return
+        device.run("shell", "input", "keyevent", "4")
+        time.sleep(0.5)
+
+
+def verify_timer_fire(flows, device, action: str, name: str, storage: str = "", oracle=None,
+                      agent=None) -> None:
+    """Tạo hẹn giờ ``action`` cho ``name`` ở mốc phút tới, kiểm tra thiết bị đổi trạng thái đúng giờ.
+
+    ``agent(goal)``: khi form hẹn giờ của loại thiết bị này không khớp bộ thực thi Test ID
+    (vd thiết bị nhiều đầu ra), việc *tạo* và *xoá* giao cho LLM; việc *đo* vẫn tất định.
+    """
     action = action.casefold()
     run = Scenario(flows, device, oracle=oracle)
     run.prepare(name, opposite(action))
     slot, hhmm = run.clock.next_slot(TIMER_LEAD_S)
-    say(f"Hành động: tạo hẹn giờ {action} {name} lúc {hhmm}"
-        + (f", lưu {storage}" if storage else "") + f" (mốc {clock_text(slot)} theo giờ điện thoại).")
+    where = f", lưu {storage}" if storage else ""
+    say(f"Hành động: tạo hẹn giờ {action} {name} lúc {hhmm}{where} (mốc {clock_text(slot)} theo giờ điện thoại).")
     created_at = run.clock.now()
     created = None
+    by_agent = False
     try:
-        created = flows.run_timer(device, "timer.create_device_timer", name, "", hhmm, action, storage)
+        run.card(name)
+        try:
+            created = flows.run_timer(device, "timer.create_device_timer", name, "", hhmm, action, storage)
+        except RuntimeError as error:
+            if agent is None:
+                raise
+            say(f"Form hẹn giờ của {name} không khớp bộ thực thi Test ID ({error}); giao việc tạo cho LLM.")
+            _leave_to_list(flows, device)
+            slot, hhmm = run.clock.next_slot(TIMER_AGENT_LEAD_S)
+            say(f"Mốc mới cho LLM: {hhmm} ({clock_text(slot)}).")
+            agent(f'Vào chi tiết thiết bị "{name}", mở Hẹn giờ, thêm một hẹn giờ lúc {hhmm} với hành động '
+                  f'{action} (nếu thiết bị có nhiều đầu ra thì chọn tất cả đầu ra){where}, rồi Lưu lại. '
+                  "Không tạo thêm hẹn giờ nào khác.")
+            created, by_agent = "agent", True
         margin = slot - run.clock.now()
         if margin < 15:
             raise RuntimeError(f"Tạo hẹn giờ mất {run.clock.now() - created_at:.0f}s, chỉ còn {margin:.0f}s tới mốc; "
                                "tăng ARTEMIS_TIMER_LEAD_S rồi chạy lại.")
         run.wait_until(slot + TIMER_TOLERANCE_S + 5, f"mốc {hhmm} + {TIMER_TOLERANCE_S:.0f}s")
     finally:
-        if created:
+        if created and by_agent:
+            try:
+                agent(f'Vào chi tiết thiết bị "{name}", mở Hẹn giờ, xoá hẹn giờ lúc {hhmm}. Không xoá hẹn giờ khác.')
+                say("Dọn dẹp: LLM đã xoá hẹn giờ vừa tạo.")
+            except RuntimeError as error:
+                say(f"⚠ Dọn dẹp: chưa xoá được hẹn giờ {hhmm} ({error}). Xoá tay nếu còn.")
+        elif created:
             try:
                 flows.run_timer(device, "timer.delete_device_timer", name, hhmm, "", "", "")
                 say("Dọn dẹp: đã xoá hẹn giờ vừa tạo.")
             except RuntimeError as error:
                 say(f"⚠ Dọn dẹp: chưa xoá được hẹn giờ {hhmm} ({error}). Xoá tay nếu còn.")
-            device.run("shell", "input", "keyevent", "4")
-            device.run("shell", "input", "keyevent", "4")
+        _leave_to_list(flows, device)
 
     early = slot - TIMER_TOLERANCE_S
     target = run.oracle_device(name)

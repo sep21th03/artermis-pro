@@ -118,6 +118,8 @@ def timer_run(monkeypatch):
     monkeypatch.setattr(scenarios.PhoneClock, "read", classmethod(lambda cls, device: clock))
     monkeypatch.setattr(scenarios.Scenario, "prepare", lambda self, name, state: flows.calls.append(("prepare", state)))
     monkeypatch.setattr(scenarios.Scenario, "history", lambda self, name: list(history))
+    monkeypatch.setattr(scenarios.Scenario, "card", lambda self, name: ({}, "device-card-1", "đang tắt"))
+    monkeypatch.setattr(scenarios, "_leave_to_list", lambda flows, device: None)
     monkeypatch.setattr(scenarios.Scenario, "wait_until", lambda self, epoch, label: setattr(clock, "t", epoch))
     monkeypatch.setattr(scenarios.time, "sleep", lambda s: None)
 

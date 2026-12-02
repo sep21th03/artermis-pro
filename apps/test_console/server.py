@@ -793,6 +793,47 @@ def recipe_store():
     return testid_recipe
 
 
+def direct_workflow_id(head: str) -> bool:
+    """Tester gõ thẳng id workflow (vd ``navigation.open_rooms; tên=...``): không cần biên dịch."""
+    if not re.fullmatch(r"[a-z0-9_]+(?:\.[a-z0-9_]+)+", head or ""):
+        return False
+    from fixed_hunonic import (
+        DEVICE_ACTION_WORKFLOWS, DIRECT_WORKFLOWS, MENU_WORKFLOWS, SCENARIO_WORKFLOWS,
+        TAB_WORKFLOWS, TIMER_WORKFLOWS,
+    )
+
+    known = (set(DEVICE_ACTION_WORKFLOWS) | set(DIRECT_WORKFLOWS) | set(MENU_WORKFLOWS)
+             | set(SCENARIO_WORKFLOWS) | set(TAB_WORKFLOWS) | set(TIMER_WORKFLOWS))
+    return head in known or bool(recipe_store().verified_recipe(head))
+
+
+def program_module():
+    try:
+        import hunonic_program
+    except ImportError:
+        from apps.test_console import hunonic_program
+    return hunonic_program
+
+
+def compile_test_program(goal: str) -> dict | None:
+    """Câu lệnh tự do → chương trình test (một lượt LLM, không ảnh). None khi không có LLM."""
+    if not SERVES_SHARED:
+        return None
+    module = program_module()
+
+    def chat(messages, max_tokens):
+        return console_llm_chat_usage(messages, max_tokens=max_tokens, timeout=60, low_thinking=True)
+
+    try:
+        result = module.compile_goal(goal, chat)
+    except (RuntimeError, module.ProgramError) as exc:
+        print(f"⚠ Không biên dịch được câu lệnh Test ID: {exc}")
+        return {"ok": False, "program": None, "errors": [str(exc)], "usage": {}, "raw": ""}
+    if not result["ok"]:
+        print(f"⚠ Chương trình test không hợp lệ: {result['errors']} · {result['raw'][:300]}")
+    return result
+
+
 def fixed_workflow_hint(goal: str) -> str:
     """Route a free-form Test ID request through KB without an LLM call.
 
@@ -964,6 +1005,7 @@ class Runner:
         override = req.prompt_override.strip()
         source, recipe_workflow, digest, trusted_ids = req.profile, "", "", []
         max_seconds = req.max_seconds
+        program: dict | None = None
         if req.profile == "fixed":
             if package != "com.iot.hunonic" or not req.serial.strip():
                 raise RuntimeError("Chế độ Test ID yêu cầu chọn app Hunonic và thiết bị Android.")
@@ -977,18 +1019,30 @@ class Runner:
                 arguments = store.slot_arguments(store.extract_slots(draft, goal))
                 source, recipe_workflow, digest = "recipe-draft", workflow, store.recipe_hash(draft)
             else:
-                from fixed_hunonic import resolve_goal
+                from fixed_hunonic import SCENARIO_WORKFLOWS, resolve_goal
 
-                workflow, arguments = resolve_goal(goal, fixed_workflow_hint(goal))
-                verified = store.verified_recipe(workflow)
-                source = "recipe" if verified else "python"
-                from fixed_hunonic import SCENARIO_WORKFLOWS
-
-                if workflow in SCENARIO_WORKFLOWS:
-                    # Chờ tới mốc hẹn giờ + đọc Lịch sử: cần hơn 5 phút mặc định.
-                    source, max_seconds = "scenario", max(req.max_seconds, 600)
-                if verified:
-                    recipe_workflow, digest = workflow, store.recipe_hash(verified)
+                head = goal.partition(";")[0].strip().casefold()
+                compiled = None if direct_workflow_id(head) else compile_test_program(goal)
+                if compiled and compiled["ok"]:
+                    workflow, arguments = "program", ()
+                    program = compiled["program"]
+                    source, max_seconds = "program", max(req.max_seconds, 900)
+                else:
+                    try:
+                        workflow, arguments = resolve_goal(goal, fixed_workflow_hint(goal))
+                    except RuntimeError as exc:
+                        if compiled:
+                            raise RuntimeError(
+                                f"{exc} Biên dịch câu lệnh cũng thất bại: {'; '.join(compiled['errors'])}"
+                            ) from exc
+                        raise
+                    verified = store.verified_recipe(workflow)
+                    source = "recipe" if verified else "python"
+                    if workflow in SCENARIO_WORKFLOWS:
+                        # Chờ tới mốc hẹn giờ + đọc Lịch sử: cần hơn 5 phút mặc định.
+                        source, max_seconds = "scenario", max(req.max_seconds, 600)
+                    if verified:
+                        recipe_workflow, digest = workflow, store.recipe_hash(verified)
             override = ""
         elif not override:
             # Không có prompt đã chuẩn bị ⇒ chuẩn bị ngay tại đây. Chạy bằng câu trần thì agent
@@ -1054,6 +1108,10 @@ class Runner:
         if task.serial:
             cmd += ["--device-serial", task.serial]
         if task.profile == "fixed":
+            if program is not None:
+                program_path = LOG_DIR / f"{task.id}_program.json"
+                program_path.write_text(json.dumps(program, ensure_ascii=False, indent=1), encoding="utf-8")
+                arguments = (str(program_path),)
             cmd = [
                 sys.executable, str(Path(__file__).with_name("fixed_hunonic.py")),
                 adb_path(), task.serial, workflow, *arguments,
@@ -1068,6 +1126,10 @@ class Runner:
                 env["ARTEMIS_RECIPE_DRAFT"] = "1"
             else:
                 env.pop("ARTEMIS_RECIPE_DRAFT", None)
+            if launcher:
+                # Bước "agent" của chương trình test gọi lại ARTEMIS cho đúng bước đó.
+                env["ARTEMIS_LAUNCHER_JSON"] = json.dumps(launcher)
+                env["ARTEMIS_DIR"] = str(ARTEMIS_DIR)
         if trusted_ids:
             env["ARTEMIS_KB_TRUSTED_IDS"] = ",".join(trusted_ids)
         else:
@@ -1080,6 +1142,14 @@ class Runner:
             env["ARTEMIS_KB_PRESUPPLIED"] = "1"
 
         self._append(f"$ {' '.join(cmd)}")
+        if program is not None:
+            usage = compiled["usage"]
+            self._append(
+                f"🧭 Biên dịch câu lệnh: {usage['calls']} lượt LLM, {usage['prompt_tokens']} token vào / "
+                f"{usage['completion_tokens']} token ra → {len(program['steps'])} bước"
+            )
+            for number, step in enumerate(program["steps"], 1):
+                self._append(f"   {number}. " + json.dumps(step, ensure_ascii=False))
         if app_lock_hint(task.package):
             self._append(f"🔒 Đã nhắc agent chỉ thao tác trong app: {task.package}")
         if override:
@@ -1212,8 +1282,9 @@ class Runner:
             with self._lock:
                 task.exit_code = rc
                 task.ended_at = time.time()
-                task.cost_vnd = 0 if task.profile == "fixed" else snapshot["task_cost_vnd"]
-                task.requests = 0 if task.profile == "fixed" else snapshot["requests"]
+                zero = task.profile == "fixed" and task.source != "program"
+                task.cost_vnd = 0 if zero else snapshot["task_cost_vnd"]
+                task.requests = 0 if zero else snapshot["requests"]
                 if task.status != "stopped":
                     task.status = "failed" if rc != 0 else "success"
                 self._proc = None
@@ -1723,6 +1794,7 @@ SOURCE_LABELS = {
     "recipe-draft": "Chạy thử bản nháp recipe · 0 token",
     "python": "Kịch bản Test ID Python · 0 token",
     "scenario": "Kịch bản kiểm tra theo thời gian · 0 token",
+    "program": "Chương trình test: Test ID + LLM cho bước chưa có bộ thực thi",
     "fixed": "Kịch bản Test ID · 0 token",
     "pro-slim": "Pro · Planner rút gọn theo workflow KB",
     "pro": "Pro · Planner đầy đủ",

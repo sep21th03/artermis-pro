@@ -36,6 +36,7 @@ def runner_env(monkeypatch, tmp_path):
     monkeypatch.setattr(console_server, "budget", console_server.Budget())
     monkeypatch.setattr(console_server, "artemis_launcher", lambda: ["artemis"])
     monkeypatch.setattr(console_server, "fixed_workflow_hint", lambda goal: "")
+    monkeypatch.setattr(console_server, "compile_test_program", lambda goal: None)
     monkeypatch.setattr(console_server.Runner, "_pump", lambda self, proc, task: None)
     monkeypatch.setattr(console_server.Runner, "_watchdog", lambda self, proc, task: None)
     monkeypatch.setattr(console_server.Runner, "_tail_trace", lambda self, task: None)
@@ -202,3 +203,23 @@ def test_old_tasks_without_source_still_load(runner_env):
     }]))
     assert console_server.Runner()._tasks[0].source == ""
     assert console_server.SOURCE_LABELS["fixed"].endswith("0 token")
+
+
+def test_free_text_is_compiled_into_a_program(runner_env, recipe_dir, monkeypatch, tmp_path):
+    runner, captured = runner_env
+    compiled = {"ok": True, "errors": [], "usage": {"calls": 1, "prompt_tokens": 1600, "completion_tokens": 300},
+                "program": {"steps": [{"op": "switch_house", "house": "dled"}]}}
+    monkeypatch.setattr(console_server, "compile_test_program", lambda goal: compiled)
+    task = runner.start(fixed("chuyển sang nhà dled rồi tạo ngữ cảnh auto cho công tắc wifi"))
+    assert task.source == "program" and captured["cmd"][-2] == "program"
+    assert json.loads(Path(captured["cmd"][-1]).read_text())["steps"][0]["house"] == "dled"
+    assert json.loads(captured["env"]["ARTEMIS_LAUNCHER_JSON"]) == ["artemis"]
+    assert task.max_seconds >= 900
+
+
+def test_failed_compilation_falls_back_to_the_lexical_router(runner_env, recipe_dir, monkeypatch):
+    runner, captured = runner_env
+    monkeypatch.setattr(console_server, "compile_test_program",
+                        lambda goal: {"ok": False, "errors": ["x"], "usage": {}, "program": None})
+    task = runner.start(fixed("bật Đèn bếp"))
+    assert task.source == "python" and captured["cmd"][-3:] == ["device.toggle_power", "bật", "Đèn bếp"]

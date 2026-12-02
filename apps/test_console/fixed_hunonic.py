@@ -416,22 +416,39 @@ def labeled(label):
     return lambda node: node.get("text", "").strip() == label
 
 
+def labeled_ci(label):
+    wanted = " ".join(label.split()).casefold()
+    return lambda node: " ".join(node.get("text", "").split()).casefold() == wanted
+
+
 def run_flow(device, account, house):
+    login_account(device, account, house)
+    switch_house(device, house)
+
+
+def _confirm_house_dialog(device, house=""):
+    """Hộp thoại 'Nhà "<tên>" ...' (mesh) sau đăng nhập/chuyển nhà: bấm Xác nhận."""
+    nodes = device.nodes()
+    marker = f'Nhà "{house}"'.casefold() if house else 'nhà "'
+    if any(marker in node.get("text", "").casefold() for node in nodes):
+        button = next(filter(labeled("Xác nhận"), nodes), None)
+        if button:
+            device.tap(button)
+
+
+def login_account(device, account, house=""):
+    """Đảm bảo app đang đăng nhập đúng ``account`` (chọn từ danh sách tài khoản đã lưu)."""
     device.run("shell", "am", "start", "-n", f"{PACKAGE}/.MainActivity")
     login = identified("auth-saved-accounts")
     menu = identified("home-menu-tab")
-    home = identified("home-tab")
+
     def confirm_logout(node):
         return identified("auth-logout-dialog-confirm")(node) or (
             node.get("content-desc", "").strip() == "Đăng xuất" and not identified("menu-logout")(node)
         )
 
     def confirm_mesh():
-        nodes = device.nodes()
-        if any(f'Nhà "{house}"' in node.get("text", "") for node in nodes):
-            button = next(filter(labeled("Xác nhận"), nodes), None)
-            if button:
-                device.tap(button)
+        _confirm_house_dialog(device, house)
 
     confirm_mesh()
     entry = device.wait("màn Home, đăng nhập hoặc xác nhận đăng xuất",
@@ -460,9 +477,18 @@ def run_flow(device, account, house):
         device.wait("tài khoản vừa đăng nhập", labeled(account))
         print("Đã đăng nhập và xác minh tài khoản.")
 
-    device.tap(device.wait("Quản lý nhà", identified("menu-manage-houses")))
+
+def switch_house(device, house):
+    """Chọn nhà ``house`` (không phân biệt hoa thường) trong Quản lý nhà, xác minh trên Home."""
+    menu = identified("home-menu-tab")
+    home = identified("home-tab")
+    select_tab(device, "home-menu-tab")
+    device.tap(device.scroll_to("Quản lý nhà", identified("menu-manage-houses")))
     device.wait("danh sách nhà", labeled("Danh sách"))
-    device.tap(device.scroll_to("nhà được yêu cầu", labeled(house)))
+    target = device.scroll_to("nhà được yêu cầu", labeled_ci(house))
+    house = target.get("text", house).strip()
+    device.tap(target)
+    _confirm_house_dialog(device, house)
 
     device.run("shell", "input", "keyevent", "4")
     device.wait("tab Menu sau khi chọn nhà", menu)
@@ -476,6 +502,7 @@ def run_flow(device, account, house):
         left, top, right, bottom = map(int, re.findall(r"\d+", menu_node["bounds"]))
         device.run("shell", "input", "tap", str((right - left) // 2), str((top + bottom) // 2))
     device.wait("tên nhà được yêu cầu trên Home", labeled(house))
+    return house
 
 
 def switch_card(tree, name, card_id=None):
@@ -805,6 +832,13 @@ if __name__ == "__main__":
                 print(f"PASS: recipe {workflow}: màn hình đích đã hiển thị sẵn.")
             else:
                 print(f"PASS: recipe {workflow}: {summary['steps']} bước đã chạy và xác minh.")
+        elif workflow == "program":
+            try:
+                import hunonic_program as program_module
+            except ImportError:
+                from apps.test_console import hunonic_program as program_module
+            program = json.loads(Path(arguments[0]).read_text(encoding="utf-8"))
+            program_module.Runner(sys.modules[__name__], device, serial).run(program)
         elif workflow in SCENARIO_WORKFLOWS:
             run_scenario(device, workflow, arguments)
         elif workflow == "device.toggle_power":
@@ -833,4 +867,6 @@ if __name__ == "__main__":
         print(f"FAIL: {error}")
         sys.exit(1)
     finally:
-        print(f"Thời gian kịch bản: {time.monotonic() - started:.2f}s · LLM: 0 lượt, 0 token")
+        llm = ("LLM: chỉ ở bước agent (chi phí trên console)" if sys.argv[3:4] == ["program"]
+               else "LLM: 0 lượt, 0 token")
+        print(f"Thời gian kịch bản: {time.monotonic() - started:.2f}s · {llm}")

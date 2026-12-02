@@ -1,0 +1,7950 @@
+{
+ "source": "app-hunonic/scripts/device-docs-data/device-function-db.js",
+ "generated_at": "2026-11-27T08:36:35.825Z",
+ "groups": [
+  {
+   "id": "isTypeElectricMeter",
+   "name": "Đo điện năng"
+  },
+  {
+   "id": "isTypeElectricKMeter",
+   "name": "Đồng hồ điện có đo dòng dò"
+  },
+  {
+   "id": "isTypeATM",
+   "name": "Aptomat / CB thông minh"
+  },
+  {
+   "id": "isTypeFanOem",
+   "name": "Quạt"
+  },
+  {
+   "id": "isTypeDriverLed",
+   "name": "Driver LED / DALI"
+  },
+  {
+   "id": "isTypeDoor",
+   "name": "Cửa cuốn / cửa cổng"
+  },
+  {
+   "id": "isTypeGate",
+   "name": "Cổng / barrier"
+  },
+  {
+   "id": "isTypeRada",
+   "name": "Các thiết bị Rada"
+  },
+  {
+   "id": "isTypeBlind",
+   "name": "Rèm / điều khiển rèm"
+  },
+  {
+   "id": "isTypeIR",
+   "name": "IR Hub"
+  },
+  {
+   "id": "isTypeIRChild",
+   "name": "IR Child (remote ảo)"
+  },
+  {
+   "id": "isTypeHsRf",
+   "name": "RF Hub / RF trung tâm"
+  },
+  {
+   "id": "isChildRfCenter",
+   "name": "Thiết bị RF con"
+  },
+  {
+   "id": "isTypeSlock",
+   "name": "Khóa thông minh"
+  },
+  {
+   "id": "isTypeShock",
+   "name": "Chống giật / chống rò"
+  },
+  {
+   "id": "isTypeSim",
+   "name": "Công tắc SIM / 4G"
+  },
+  {
+   "id": "isTypeDSensor",
+   "name": "Cảm biến cửa"
+  },
+  {
+   "id": "isDeviceSwitchLan",
+   "name": "Công tắc LAN"
+  },
+  {
+   "id": "isDeviceLan",
+   "name": "Thiết bị LAN (gateway)"
+  },
+  {
+   "id": "isTypeSwitch",
+   "name": "Công tắc / thiết bị bật tắt"
+  }
+ ],
+ "devices": [
+  {
+   "root_type": "CAMERA_RS",
+   "const": "ROOT_TYPE_CAMERA_RS",
+   "name": "Camera RS",
+   "aliases": [
+    "Camera RS"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [],
+   "features": [
+    "Camera chi tiết",
+    "RS chuyển động phát hiện hình ảnh",
+    "X86 không hỗ trợ xem camera"
+   ],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Sự kiện phát hiện từ Camera"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "GACHDaliMaster",
+   "const": "ROOT_TYPE_GACH_DALI_MASTER",
+   "name": "Dali Master",
+   "aliases": [
+    "GACH Dali Master",
+    "Gach Dali Master"
+   ],
+   "groups": [
+    "isDeviceLan",
+    "isTypeDriverLed",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Driver LED / DALI",
+    "Thiết bị LAN (gateway)"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "LAN / TCP qua gateway"
+   ],
+   "features": [
+    "Nhiệt độ màu"
+   ],
+   "automation": {
+    "timer": [
+     "Bật",
+     "Cài chủ đề",
+     "Cài độ sáng",
+     "Cài độ ấm",
+     "Cài độ ấm và độ sáng",
+     "Tắt"
+    ],
+    "manual": [
+     "Bật / Tắt / Cài độ sáng / Cài độ ấm / Cài độ ấm và độ sáng"
+    ],
+    "auto_condition": [
+     "Bật / Tắt / Cài chủ đề"
+    ],
+    "auto_action": [
+     "Bật / Tắt / Đảo trạng thái / Cài độ sáng / Cài độ ấm / Cài độ ấm và độ sáng / Cài chủ đề"
+    ],
+    "scheduled": [
+     "Bật / Tắt / Cài độ sáng / Cài độ ấm / Cài độ ấm và độ sáng / Cài chủ đề"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server + thiết bị",
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu thiết bị hoặc Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "GACHLedHT",
+   "const": "ROOT_TYPE_GACH_LED_HT",
+   "name": "Led hắt trần",
+   "aliases": [
+    "Gach LED HT",
+    "LED HT Mesh"
+   ],
+   "groups": [
+    "isDeviceLan",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Thiết bị LAN (gateway)"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "LAN / TCP qua gateway",
+    "MQTT (Wi-Fi)"
+   ],
+   "features": [
+    "Chủ đề LED",
+    "LED RGB",
+    "LED ht topic",
+    "LED đơn sắc"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server + thiết bị",
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu thiết bị hoặc Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "GACHSwDled6",
+   "const": "ROOT_TYPE_GACH_SW_DLED",
+   "name": "Công tắc cảm ứng Hunonic Dali Master",
+   "aliases": [
+    "Gach SW Dled",
+    "SW DLED",
+    "Switch Driver LED"
+   ],
+   "groups": [
+    "isDeviceLan",
+    "isTypeDriverLed",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Driver LED / DALI",
+    "Thiết bị LAN (gateway)"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "LAN / TCP qua gateway"
+   ],
+   "features": [
+    "Nhiệt độ màu"
+   ],
+   "automation": {
+    "timer": [
+     "Bật",
+     "Cài chủ đề",
+     "Cài độ sáng",
+     "Cài độ ấm",
+     "Cài độ ấm và độ sáng",
+     "Tắt"
+    ],
+    "manual": [
+     "Bật / Tắt / Cài độ sáng / Cài độ ấm / Cài độ ấm và độ sáng"
+    ],
+    "auto_condition": [
+     "Bật / Tắt / Cài chủ đề"
+    ],
+    "auto_action": [
+     "Bật / Tắt / Đảo trạng thái / Cài độ sáng / Cài độ ấm / Cài độ ấm và độ sáng / Cài chủ đề"
+    ],
+    "scheduled": [
+     "Bật / Tắt / Cài độ sáng / Cài độ ấm / Cài độ ấm và độ sáng / Cài chủ đề"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server + thiết bị",
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu thiết bị hoặc Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "GACHWswc",
+   "const": "ROOT_TYPE_GACH_SWITCH_WC",
+   "name": "Công tắc Hunonic Datic 3 Nút CSL",
+   "aliases": [
+    "Gach Switch WC"
+   ],
+   "groups": [
+    "isDeviceLan",
+    "isDeviceSwitchLan",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Công tắc LAN",
+    "Thiết bị LAN (gateway)"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "LAN / TCP qua gateway"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server + thiết bị",
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu thiết bị hoặc Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "GACHmos",
+   "const": "ROOT_TYPE_GACH_MOS",
+   "name": "Cảm biến chuyển động",
+   "aliases": [
+    "Gach MOS"
+   ],
+   "groups": [
+    "isDeviceLan"
+   ],
+   "group_names": [
+    "Thiết bị LAN (gateway)"
+   ],
+   "protocols": [
+    "LAN / TCP qua gateway"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Chuyển động / Không chuyển động · Sáng / Tối"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu thiết bị hoặc Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "GACHmosv2",
+   "const": "ROOT_TYPE_GACH_MOS_V2",
+   "name": "Cảm biến chuyển động v2",
+   "aliases": [
+    "Gach MOS V2"
+   ],
+   "groups": [
+    "isDeviceLan"
+   ],
+   "group_names": [
+    "Thiết bị LAN (gateway)"
+   ],
+   "protocols": [
+    "LAN / TCP qua gateway"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Chuyển động / Không chuyển động · Sáng / Tối"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu thiết bị hoặc Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "GACHocs",
+   "const": "ROOT_TYPE_GACH_OCS",
+   "name": "Cảm biến cửa",
+   "aliases": [
+    "Gach OCS"
+   ],
+   "groups": [
+    "isDeviceLan",
+    "isTypeDSensor"
+   ],
+   "group_names": [
+    "Cảm biến cửa",
+    "Thiết bị LAN (gateway)"
+   ],
+   "protocols": [
+    "LAN / TCP qua gateway"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Mở cửa",
+     "Đóng cửa"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu thiết bị hoặc Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "GACHocsv2",
+   "const": "ROOT_TYPE_GACH_OCS_v2",
+   "name": "Cảm biến cửa v2",
+   "aliases": [
+    "Gach OCS V2"
+   ],
+   "groups": [
+    "isDeviceLan",
+    "isTypeDSensor"
+   ],
+   "group_names": [
+    "Cảm biến cửa",
+    "Thiết bị LAN (gateway)"
+   ],
+   "protocols": [
+    "LAN / TCP qua gateway"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Mở cửa",
+     "Đóng cửa"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu thiết bị hoặc Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "GACHsdoor1",
+   "const": "ROOT_TYPE_GACH_DOOR_1",
+   "name": "Gach Door 1",
+   "aliases": [
+    "Gach Door 1"
+   ],
+   "groups": [
+    "isDeviceLan",
+    "isTypeDoor"
+   ],
+   "group_names": [
+    "Cửa cuốn / cửa cổng",
+    "Thiết bị LAN (gateway)"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "LAN / TCP qua gateway",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "Camera không tồn tại trong tài khoản",
+    "Chỉnh sửa hẹn giờ",
+    "Cài đặt độ cao của cửa cuốn.",
+    "Cửa khóa. Bấm mở khóa để mở cửa ngay",
+    "Danh sách gợi ý xem",
+    "HƯỚNG DẪN ĐIỀU KHIỂN THIẾT BỊ",
+    "Tay RF đang yếu pin",
+    "Thanh toán thông tin"
+   ],
+   "automation": {
+    "timer": [
+     "Khoá cửa / Mở khoá cửa / Mở cửa",
+     "Mở cửa theo phần trăm"
+    ],
+    "manual": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "auto_condition": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Cửa bị cậy / Cửa bị kẹt"
+    ],
+    "auto_action": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Dừng khi cửa đang đóng / Mở khi cửa đang đóng"
+    ],
+    "scheduled": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server + thiết bị",
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu thiết bị hoặc Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "GACHshock",
+   "const": "ROOT_TYPE_GACH_SWSHOCK",
+   "name": "Thiết bị chống giật LAN",
+   "aliases": [
+    "GACH SW Shock",
+    "Gach Swshock"
+   ],
+   "groups": [
+    "isDeviceLan",
+    "isDeviceSwitchLan",
+    "isTypeShock",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Chống giật / chống rò",
+    "Công tắc / thiết bị bật tắt",
+    "Công tắc LAN",
+    "Thiết bị LAN (gateway)"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "LAN / TCP qua gateway"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server + thiết bị",
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu thiết bị hoặc Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "GACHsms",
+   "const": "ROOT_TYPE_GACH_SMS",
+   "name": "Gach SMS",
+   "aliases": [
+    "Gach SMS"
+   ],
+   "groups": [
+    "isDeviceLan"
+   ],
+   "group_names": [
+    "Thiết bị LAN (gateway)"
+   ],
+   "protocols": [
+    "LAN / TCP qua gateway"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Cảnh báo phát hiện khói"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu thiết bị hoặc Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "GACHsmsv2",
+   "const": "ROOT_TYPE_GACH_SMS_V2",
+   "name": "Cảm biến khói v2",
+   "aliases": [
+    "Gach SMS V2"
+   ],
+   "groups": [
+    "isDeviceLan"
+   ],
+   "group_names": [
+    "Thiết bị LAN (gateway)"
+   ],
+   "protocols": [
+    "LAN / TCP qua gateway"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Cảnh báo phát hiện khói"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu thiết bị hoặc Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "GACHths",
+   "const": "ROOT_TYPE_GACH_THS",
+   "name": "Cảm biến nhiệt độ - độ ẩm v2",
+   "aliases": [
+    "Gach THS"
+   ],
+   "groups": [
+    "isDeviceLan"
+   ],
+   "group_names": [
+    "Thiết bị LAN (gateway)"
+   ],
+   "protocols": [
+    "LAN / TCP qua gateway"
+   ],
+   "features": [
+    "Nhiệt độ (%{temp}°C)"
+   ],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Ngưỡng nhiệt độ / độ ẩm"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu thiết bị hoặc Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "GACHwsL",
+   "const": "ROOT_TYPE_GACH_WSL",
+   "name": "Công tắc WSL",
+   "aliases": [
+    "GACH WSL",
+    "Gach WSL"
+   ],
+   "groups": [
+    "isDeviceLan",
+    "isDeviceSwitchLan",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Công tắc LAN",
+    "Thiết bị LAN (gateway)"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "LAN / TCP qua gateway"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server + thiết bị",
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu thiết bị hoặc Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "GACHwsM",
+   "const": "ROOT_TYPE_GACH_WS_MESH",
+   "name": "Công tắc cơ Mesh",
+   "aliases": [
+    "Gach WS Mesh",
+    "WS Mesh"
+   ],
+   "groups": [
+    "isDeviceLan",
+    "isDeviceSwitchLan",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Công tắc LAN",
+    "Thiết bị LAN (gateway)"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "LAN / TCP qua gateway"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server + thiết bị",
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu thiết bị hoặc Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "GACHwswitch",
+   "const": "ROOT_TYPE_GACH_WSWITCH",
+   "name": "Công tắc LAN",
+   "aliases": [
+    "GACH Wall Switch",
+    "Gach Wswitch"
+   ],
+   "groups": [
+    "isDeviceLan",
+    "isDeviceSwitchLan",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Công tắc LAN",
+    "Thiết bị LAN (gateway)"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "LAN / TCP qua gateway"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server + thiết bị",
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu thiết bị hoặc Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "GACHwswitchcsl",
+   "const": "ROOT_TYPE_GACH_WSWITCH_CSL",
+   "name": "Gach Wswitch CSL",
+   "aliases": [
+    "Gach Wswitch CSL"
+   ],
+   "groups": [
+    "isDeviceLan",
+    "isDeviceSwitchLan",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Công tắc LAN",
+    "Thiết bị LAN (gateway)"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "LAN / TCP qua gateway"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server + thiết bị",
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu thiết bị hoặc Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "atmfph",
+   "const": "ROOT_TYPE_ATM_FPH_SWITCH",
+   "name": "Aptomat đo năng lượngV4",
+   "aliases": [
+    "ATM FPH Switch"
+   ],
+   "groups": [
+    "isTypeATM",
+    "isTypeElectricMeter",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Aptomat / CB thông minh",
+    "Công tắc / thiết bị bật tắt",
+    "Đo điện năng"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)"
+   ],
+   "features": [
+    "Cài đặt ngưỡng điện áp",
+    "Công suất (W)",
+    "Công tơ",
+    "Dòng (A)",
+    "Dòng rò (mA)",
+    "Nhiệt độ (°C)",
+    "Rò rỉ điện",
+    "Theo ngày",
+    "Theo năm",
+    "Theo tháng"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt",
+     "Dưới ngưỡng công suất (1W - 20000W)",
+     "Quá công suất (100W - 20000W)",
+     "Quá dòng (1A - 80A)",
+     "Quá nhiệt độ (1°C - 60°C)",
+     "Quá áp (110V - 260V)",
+     "Thấp áp (80V - 200V)"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "atmwifi",
+   "const": "ROOT_TYPE_ATM_SWITCH",
+   "name": "Aptomat đo năng lượng",
+   "aliases": [
+    "ATM Switch"
+   ],
+   "groups": [
+    "isTypeATM",
+    "isTypeElectricMeter",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Aptomat / CB thông minh",
+    "Công tắc / thiết bị bật tắt",
+    "Đo điện năng"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)"
+   ],
+   "features": [
+    "Cài đặt ngưỡng điện áp",
+    "Công suất (W)",
+    "Công tơ",
+    "Dòng (A)",
+    "Dòng rò (mA)",
+    "Nhiệt độ (°C)",
+    "Rò rỉ điện",
+    "Theo ngày",
+    "Theo năm",
+    "Theo tháng"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt",
+     "Dưới ngưỡng công suất (1W - 20000W)",
+     "Quá công suất (100W - 20000W)",
+     "Quá dòng (1A - 80A)",
+     "Quá nhiệt độ (1°C - 60°C)",
+     "Quá áp (110V - 260V)",
+     "Thấp áp (80V - 200V)"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "atmwifiv2",
+   "const": "ROOT_TYPE_ATM_SWITCH_V2",
+   "name": "Aptomat đo năng lượng V2",
+   "aliases": [
+    "ATM Switch V2"
+   ],
+   "groups": [
+    "isTypeATM",
+    "isTypeElectricMeter",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Aptomat / CB thông minh",
+    "Công tắc / thiết bị bật tắt",
+    "Đo điện năng"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)"
+   ],
+   "features": [
+    "Cài đặt ngưỡng điện áp",
+    "Công suất (W)",
+    "Công tơ",
+    "Dòng (A)",
+    "Dòng rò (mA)",
+    "Nhiệt độ (°C)",
+    "Rò rỉ điện",
+    "Theo ngày",
+    "Theo năm",
+    "Theo tháng"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt",
+     "Dưới ngưỡng công suất (1W - 20000W)",
+     "Quá công suất (100W - 20000W)",
+     "Quá dòng (1A - 80A)",
+     "Quá nhiệt độ (1°C - 60°C)",
+     "Quá áp (110V - 260V)",
+     "Thấp áp (80V - 200V)"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "atmwifiv3",
+   "const": "ROOT_TYPE_ATM_WIFI_V3",
+   "name": "Thiết bị an toàn điện Batec",
+   "aliases": [
+    "ATM Wifi V3"
+   ],
+   "groups": [
+    "isTypeElectricMeter",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Đo điện năng"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)"
+   ],
+   "features": [
+    "Cài đặt ngưỡng điện áp",
+    "Công suất (W)",
+    "Công tơ",
+    "Dòng (A)",
+    "Dòng rò (mA)",
+    "Nhiệt độ (°C)",
+    "Rò rỉ điện",
+    "Theo ngày",
+    "Theo năm",
+    "Theo tháng"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt",
+     "Dưới ngưỡng công suất (7W - 20000W)",
+     "Quá công suất (100W - 20000W)",
+     "Quá dòng (1A - 80A)",
+     "Quá dòng rò (10mA - 120mA)",
+     "Quá nhiệt độ (1°C - 120°C)",
+     "Quá áp (110V - 260V)",
+     "Thấp áp (80V - 200V)"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "atmwifiv4",
+   "const": "ROOT_TYPE_ATM_SWITCH_V4",
+   "name": "Aptomat đo năng lượng V4",
+   "aliases": [
+    "ATM Switch V4"
+   ],
+   "groups": [
+    "isTypeATM",
+    "isTypeElectricMeter",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Aptomat / CB thông minh",
+    "Công tắc / thiết bị bật tắt",
+    "Đo điện năng"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)"
+   ],
+   "features": [
+    "Cài đặt ngưỡng điện áp",
+    "Công suất (W)",
+    "Công tơ",
+    "Dòng (A)",
+    "Dòng rò (mA)",
+    "Nhiệt độ (°C)",
+    "Rò rỉ điện",
+    "Theo ngày",
+    "Theo năm",
+    "Theo tháng"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt",
+     "Dưới ngưỡng công suất (1W - 20000W)",
+     "Quá công suất (100W - 20000W)",
+     "Quá dòng (1A - 80A)",
+     "Quá nhiệt độ (1°C - 60°C)",
+     "Quá áp (110V - 260V)",
+     "Thấp áp (80V - 200V)"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "blindwifi",
+   "const": "ROOT_TYPE_BLIND",
+   "name": "Rèm thông minh",
+   "aliases": [
+    "Blind"
+   ],
+   "groups": [
+    "isTypeBlind"
+   ],
+   "group_names": [
+    "Rèm / điều khiển rèm"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)"
+   ],
+   "features": [
+    "Cài đặt phần trăm rèm"
+   ],
+   "automation": {
+    "timer": [
+     "Điều chỉnh phần trăm mở rèm (0% – 100%)"
+    ],
+    "manual": [
+     "Rèm mở / Rèm đóng / Dừng"
+    ],
+    "auto_condition": [
+     "Rèm mở / Rèm đóng / Dừng"
+    ],
+    "auto_action": [
+     "Rèm mở / Rèm đóng / Dừng"
+    ],
+    "scheduled": [
+     "Rèm mở / Rèm đóng / Dừng"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "blindwifiv2",
+   "const": "ROOT_TYPE_BLIND_V2",
+   "name": "Rèm thông minh V2",
+   "aliases": [
+    "Blind V2"
+   ],
+   "groups": [
+    "isTypeBlind"
+   ],
+   "group_names": [
+    "Rèm / điều khiển rèm"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)"
+   ],
+   "features": [
+    "Cài đặt phần trăm rèm"
+   ],
+   "automation": {
+    "timer": [
+     "Điều chỉnh phần trăm mở rèm (0% – 100%)"
+    ],
+    "manual": [
+     "Rèm mở / Rèm đóng / Dừng"
+    ],
+    "auto_condition": [
+     "Rèm mở / Rèm đóng / Dừng"
+    ],
+    "auto_action": [
+     "Rèm mở / Rèm đóng / Dừng"
+    ],
+    "scheduled": [
+     "Rèm mở / Rèm đóng / Dừng"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "blindwifiv3",
+   "const": "ROOT_TYPE_BLIND_V3",
+   "name": "Rèm thông minh V3",
+   "aliases": [
+    "Blind V3"
+   ],
+   "groups": [
+    "isTypeBlind"
+   ],
+   "group_names": [
+    "Rèm / điều khiển rèm"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)"
+   ],
+   "features": [
+    "Cài đặt phần trăm rèm"
+   ],
+   "automation": {
+    "timer": [
+     "Điều chỉnh phần trăm mở rèm (0% – 100%)"
+    ],
+    "manual": [
+     "Rèm mở / Rèm đóng / Dừng"
+    ],
+    "auto_condition": [
+     "Rèm mở / Rèm đóng / Dừng"
+    ],
+    "auto_action": [
+     "Rèm mở / Rèm đóng / Dừng"
+    ],
+    "scheduled": [
+     "Rèm mở / Rèm đóng / Dừng"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "buoy",
+   "const": "ROOT_TYPE_BUOY",
+   "name": "Phao điện",
+   "aliases": [
+    "Buoy"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "camera",
+   "const": "ROOT_TYPE_CAMERA",
+   "name": "Camera",
+   "aliases": [
+    "Camera"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Sự kiện phát hiện từ Camera"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "camera2v",
+   "const": "ROOT_TYPE_CAMERA_2V",
+   "name": "Camera 2V",
+   "aliases": [
+    "Camera 2V"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [],
+   "features": [
+    "Camera chi tiết",
+    "Phát hiện chuyển động",
+    "Thiết bị không có bản ghi nào.",
+    "X86 không hỗ trợ xem camera"
+   ],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Sự kiện phát hiện từ Camera"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "daticbs",
+   "const": "ROOT_TYPE_DATIC_BS",
+   "name": "Công tắc Datic",
+   "aliases": [
+    "Datic BS"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "daticbsv2",
+   "const": "ROOT_TYPE_DATIC_BS_V2",
+   "name": "Công tắc Datic v2",
+   "aliases": [
+    "Datic BS V2"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "dledft62",
+   "const": "ROOT_TYPE_DRIVER_LED_FT62",
+   "name": "Công tắc Driver led FT62",
+   "aliases": [
+    "DLED FT62",
+    "Driver LED FT62",
+    "Driver LED Ft62"
+   ],
+   "groups": [
+    "isTypeDriverLed"
+   ],
+   "group_names": [
+    "Driver LED / DALI"
+   ],
+   "protocols": [
+    "LAN / TCP"
+   ],
+   "features": [
+    "Led con đang được cập nhật",
+    "Nhiệt độ màu"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "duhalled",
+   "const": "ROOT_TYPE_DUHAL_LED",
+   "name": "Duhal LED",
+   "aliases": [
+    "Duhal LED",
+    "LED Dullha"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [
+     "Bật / Tắt"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "ekmeter",
+   "const": "ROOT_TYPE_ELECTRIC_K_METER",
+   "name": "Bộ kiểm soát điện năng",
+   "aliases": [
+    "Electric K Meter"
+   ],
+   "groups": [
+    "isTypeElectricKMeter",
+    "isTypeElectricMeter",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Đo điện năng",
+    "Đồng hồ điện có đo dòng dò"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)"
+   ],
+   "features": [
+    "Cài đặt ngưỡng điện áp",
+    "Công suất (W)",
+    "Công tơ",
+    "Dòng (A)",
+    "Dòng rò (mA)",
+    "Nhiệt độ (°C)",
+    "Rò rỉ điện",
+    "Theo ngày",
+    "Theo năm",
+    "Theo tháng"
+   ],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Dưới ngưỡng công suất (1W - 20000W)",
+     "Quá công suất (100W - 20000W)",
+     "Quá dòng (1A - 80A)",
+     "Quá dòng rò (5mA - 50mA)",
+     "Quá áp (110V - 260V)",
+     "Thấp áp (80V - 200V)"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "ekmeterv2",
+   "const": "ROOT_TYPE_ELECTRIC_K_METER_V2",
+   "name": "Bộ kiểm soát điện năng",
+   "aliases": [
+    "Electric K Meter V2"
+   ],
+   "groups": [
+    "isTypeElectricKMeter",
+    "isTypeElectricMeter",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Đo điện năng",
+    "Đồng hồ điện có đo dòng dò"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)"
+   ],
+   "features": [
+    "Cài đặt ngưỡng điện áp",
+    "Công suất (W)",
+    "Công tơ",
+    "Dòng (A)",
+    "Dòng rò (mA)",
+    "Nhiệt độ (°C)",
+    "Rò rỉ điện",
+    "Theo ngày",
+    "Theo năm",
+    "Theo tháng"
+   ],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Dưới ngưỡng công suất (1W - 20000W)",
+     "Quá công suất (100W - 20000W)",
+     "Quá dòng (1A - 80A)",
+     "Quá dòng rò (5mA - 50mA)",
+     "Quá áp (110V - 260V)",
+     "Thấp áp (80V - 200V)"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "ekmeterv3",
+   "const": "ROOT_TYPE_ELECTRIC_K_METER_V3",
+   "name": "Bộ kiểm soát điện năng",
+   "aliases": [
+    "Electric K Meter V3"
+   ],
+   "groups": [
+    "isTypeElectricKMeter",
+    "isTypeElectricMeter",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Đo điện năng",
+    "Đồng hồ điện có đo dòng dò"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)"
+   ],
+   "features": [
+    "Cài đặt ngưỡng điện áp",
+    "Công suất (W)",
+    "Công tơ",
+    "Dòng (A)",
+    "Dòng rò (mA)",
+    "Nhiệt độ (°C)",
+    "Rò rỉ điện",
+    "Theo ngày",
+    "Theo năm",
+    "Theo tháng"
+   ],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Dưới ngưỡng công suất (1W - 20000W)",
+     "Quá công suất (100W - 20000W)",
+     "Quá dòng (1A - 80A)",
+     "Quá dòng rò (5mA - 50mA)",
+     "Quá áp (110V - 260V)",
+     "Thấp áp (80V - 200V)"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "elmeter",
+   "const": "ROOT_TYPE_ELECTRIC_METER",
+   "name": "Bộ kiểm soát điện năng có điều khiển",
+   "aliases": [
+    "Electric Meter"
+   ],
+   "groups": [
+    "isTypeElectricMeter",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Đo điện năng"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)"
+   ],
+   "features": [
+    "Cài đặt ngưỡng điện áp",
+    "Công suất (W)",
+    "Công tơ",
+    "Dòng (A)",
+    "Dòng rò (mA)",
+    "Nhiệt độ (°C)",
+    "Rò rỉ điện",
+    "Theo ngày",
+    "Theo năm",
+    "Theo tháng"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt",
+     "Dưới ngưỡng công suất (1W - 20000W)",
+     "Quá công suất (100W - 20000W)",
+     "Quá dòng (1A - 80A)",
+     "Quá dòng rò (5mA - 50mA)",
+     "Quá áp (110V - 260V)",
+     "Thấp áp (80V - 200V)"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "elmeterv2",
+   "const": "ROOT_TYPE_ELECTRIC_METER_V2",
+   "name": "Bộ kiểm soát điện năng có điều khiển",
+   "aliases": [
+    "Electric Meter V2"
+   ],
+   "groups": [
+    "isTypeElectricMeter",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Đo điện năng"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)"
+   ],
+   "features": [
+    "Cài đặt ngưỡng điện áp",
+    "Công suất (W)",
+    "Công tơ",
+    "Dòng (A)",
+    "Dòng rò (mA)",
+    "Nhiệt độ (°C)",
+    "Rò rỉ điện",
+    "Theo ngày",
+    "Theo năm",
+    "Theo tháng"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt",
+     "Dưới ngưỡng công suất (1W - 20000W)",
+     "Quá công suất (100W - 20000W)",
+     "Quá dòng (1A - 80A)",
+     "Quá dòng rò (5mA - 50mA)",
+     "Quá áp (110V - 260V)",
+     "Thấp áp (80V - 200V)"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "elmeterv3",
+   "const": "ROOT_TYPE_ELECTRIC_METER_V3",
+   "name": "Bộ kiểm soát điện năng có điều khiển",
+   "aliases": [
+    "Electric Meter V3"
+   ],
+   "groups": [
+    "isTypeElectricMeter",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Đo điện năng"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)"
+   ],
+   "features": [
+    "Cài đặt ngưỡng điện áp",
+    "Công suất (W)",
+    "Công tơ",
+    "Dòng (A)",
+    "Dòng rò (mA)",
+    "Nhiệt độ (°C)",
+    "Rò rỉ điện",
+    "Theo ngày",
+    "Theo năm",
+    "Theo tháng"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt",
+     "Dưới ngưỡng công suất (1W - 20000W)",
+     "Quá công suất (100W - 20000W)",
+     "Quá dòng (1A - 80A)",
+     "Quá dòng rò (5mA - 50mA)",
+     "Quá áp (110V - 260V)",
+     "Thấp áp (80V - 200V)"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "fanac",
+   "const": "ROOT_TYPE_FAN_OEM_AC",
+   "name": "Quạt GaVit AC",
+   "aliases": [
+    "FAN OEM AC"
+   ],
+   "groups": [
+    "isTypeFanOem",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Quạt"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "Chế độ gió tự nhiên",
+    "Chế độ thông minh",
+    "Cài đặt chế độ thông minh",
+    "Nhiệt độ xung quanh quạt"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "fanacir",
+   "const": "ROOT_TYPE_FAN_OEM_IR",
+   "name": "Quạt GaVit IR",
+   "aliases": [
+    "FAN OEM IR"
+   ],
+   "groups": [
+    "isTypeFanOem",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Quạt"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "Chế độ gió tự nhiên",
+    "Chế độ thông minh",
+    "Cài đặt chế độ thông minh",
+    "Nhiệt độ xung quanh quạt"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "fanacv2",
+   "const": "ROOT_TYPE_FAN_OEM_AC_V2",
+   "name": "Quạt GaVit AC V2",
+   "aliases": [
+    "FAN OEM AC V2"
+   ],
+   "groups": [
+    "isTypeFanOem",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Quạt"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "Chế độ gió tự nhiên",
+    "Chế độ thông minh",
+    "Cài đặt chế độ thông minh",
+    "Nhiệt độ xung quanh quạt"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "fandc",
+   "const": "ROOT_TYPE_FAN_OEM_DC",
+   "name": "Quạt GaVit DC",
+   "aliases": [
+    "FAN OEM DC"
+   ],
+   "groups": [
+    "isTypeFanOem",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Quạt"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "Chế độ gió tự nhiên",
+    "Chế độ thông minh",
+    "Cài đặt chế độ thông minh",
+    "Nhiệt độ xung quanh quạt"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "faniracv2",
+   "const": "ROOT_TYPE_FAN_OEM_IR_V2",
+   "name": "Quạt GaVit IR V2",
+   "aliases": [
+    "FAN OEM IR V2"
+   ],
+   "groups": [
+    "isTypeFanOem",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Quạt"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "Chế độ gió tự nhiên",
+    "Chế độ thông minh",
+    "Cài đặt chế độ thông minh",
+    "Nhiệt độ xung quanh quạt"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "fanproacv2",
+   "const": "ROOT_TYPE_FAN_OEM_PRO_V2",
+   "name": "Quạt GaVit PRO V2",
+   "aliases": [
+    "FAN OEM PRO V2"
+   ],
+   "groups": [
+    "isTypeFanOem",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Quạt"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "Chế độ gió tự nhiên",
+    "Chế độ thông minh",
+    "Cài đặt chế độ thông minh",
+    "Nhiệt độ xung quanh quạt"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "fanwifi",
+   "const": "ROOT_TYPE_FAN_WIFI",
+   "name": "Ổ cắm quạt thông minh SK18",
+   "aliases": [
+    "FAN Wifi"
+   ],
+   "groups": [
+    "isTypeFanOem",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Quạt"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)"
+   ],
+   "features": [
+    "Lưu ý",
+    "Mức",
+    "Phe phẩy",
+    "Tốc độ quạt"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "gate",
+   "const": "ROOT_TYPE_GATE",
+   "name": "Cổng thông minh",
+   "aliases": [
+    "Gate"
+   ],
+   "groups": [
+    "isTypeGate"
+   ],
+   "group_names": [
+    "Cổng / barrier"
+   ],
+   "protocols": [],
+   "features": [
+    "Camera không tồn tại trong tài khoản"
+   ],
+   "automation": {
+    "timer": [
+     "Kích hoạt nút điều khiển cổng"
+    ],
+    "manual": [
+     "Chọn nút điều khiển cổng (Nút 1 / Nút 2 / Nút 3)"
+    ],
+    "auto_condition": [
+     "Trạng thái nút điều khiển cổng"
+    ],
+    "auto_action": [
+     "Chọn nút điều khiển cổng (Nút 1 / Nút 2 / Nút 3)"
+    ],
+    "scheduled": [
+     "Chọn nút điều khiển cổng (Nút 1 / Nút 2 / Nút 3)"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "gate_ble",
+   "const": "ROOT_TYPE_GATE_BLE",
+   "name": "Gate BLE",
+   "aliases": [
+    "Gate BLE"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [
+    "Bluetooth LE"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    },
+    "not_supported": "Đây là mã định danh module/firmware BLE phụ (dùng để cập nhật OTA chip BLE cho thiết bị chính), không phải thiết bị độc lập nên không có hẹn giờ hay ngữ cảnh riêng."
+   },
+   "connectivity": "ble"
+  },
+  {
+   "root_type": "gate_ble_v2",
+   "const": "ROOT_TYPE_GATE_BLE_v2",
+   "name": "Gate BLE V2",
+   "aliases": [
+    "Gate BLE V2"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [
+    "Bluetooth LE"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    },
+    "not_supported": "Đây là mã định danh module/firmware BLE phụ (dùng để cập nhật OTA chip BLE cho thiết bị chính), không phải thiết bị độc lập nên không có hẹn giờ hay ngữ cảnh riêng."
+   },
+   "connectivity": "ble"
+  },
+  {
+   "root_type": "gatehun",
+   "const": "ROOT_TYPE_GATE_HUN",
+   "name": "Cổng thông minh HUN",
+   "aliases": [
+    "Gate HUN"
+   ],
+   "groups": [
+    "isTypeGate",
+    "isTypeSim"
+   ],
+   "group_names": [
+    "Công tắc SIM / 4G",
+    "Cổng / barrier"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "1 cánh",
+    "Camera không tồn tại trong tài khoản",
+    "Dừng",
+    "Mở"
+   ],
+   "automation": {
+    "timer": [
+     "Mở cả 2 cánh / Đóng cả 2 cánh / Dừng / Mở cánh 1 / Đóng cánh 1"
+    ],
+    "manual": [
+     "Mở cả 2 cánh / Đóng cả 2 cánh / Dừng / Mở cánh 1 / Đóng cánh 1"
+    ],
+    "auto_condition": [
+     "Mở cả 2 cánh / Đóng cả 2 cánh / Dừng / Mở cánh 1 / Đóng cánh 1"
+    ],
+    "auto_action": [
+     "Mở cả 2 cánh / Đóng cả 2 cánh / Dừng / Mở cánh 1 / Đóng cánh 1"
+    ],
+    "scheduled": [
+     "Mở cả 2 cánh / Đóng cả 2 cánh / Dừng / Mở cánh 1 / Đóng cánh 1"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "sim"
+  },
+  {
+   "root_type": "gatehun_stm",
+   "const": "ROOT_TYPE_GATE_HUN_STM",
+   "name": "Gate HUN STM",
+   "aliases": [
+    "Gate HUN STM"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [],
+   "features": [],
+   "automation": {
+    "timer": [
+     "Bật / Tắt"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "gatehunv2_ble",
+   "const": "ROOT_TYPE_GATE_HUN_MODULE_BLE",
+   "name": "Gate HUN Module BLE",
+   "aliases": [
+    "Gate HUN Module BLE"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [
+    "Bluetooth LE"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    },
+    "not_supported": "Đây là mã định danh module/firmware BLE phụ (dùng để cập nhật OTA chip BLE cho thiết bị chính), không phải thiết bị độc lập nên không có hẹn giờ hay ngữ cảnh riêng."
+   },
+   "connectivity": "ble"
+  },
+  {
+   "root_type": "gatehuv2",
+   "const": "ROOT_TYPE_GATE_HUN_V2",
+   "name": "Cổng thông minh HUN v2",
+   "aliases": [
+    "Gate HUN V2"
+   ],
+   "groups": [
+    "isTypeGate",
+    "isTypeSim"
+   ],
+   "group_names": [
+    "Công tắc SIM / 4G",
+    "Cổng / barrier"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "1 cánh",
+    "Camera không tồn tại trong tài khoản",
+    "Dừng",
+    "Mở"
+   ],
+   "automation": {
+    "timer": [
+     "Mở cả 2 cánh / Đóng cả 2 cánh / Dừng / Mở cánh 1 / Đóng cánh 1"
+    ],
+    "manual": [
+     "Mở cả 2 cánh / Đóng cả 2 cánh / Dừng / Mở cánh 1 / Đóng cánh 1"
+    ],
+    "auto_condition": [
+     "Mở cả 2 cánh / Đóng cả 2 cánh / Dừng / Mở cánh 1 / Đóng cánh 1"
+    ],
+    "auto_action": [
+     "Mở cả 2 cánh / Đóng cả 2 cánh / Dừng / Mở cánh 1 / Đóng cánh 1"
+    ],
+    "scheduled": [
+     "Mở cả 2 cánh / Đóng cả 2 cánh / Dừng / Mở cánh 1 / Đóng cánh 1"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "sim"
+  },
+  {
+   "root_type": "gatehuwf",
+   "const": "ROOT_TYPE_GATE_HUN_WIFI",
+   "name": "Cổng thông minh HUN",
+   "aliases": [
+    "Gate HUN Wifi"
+   ],
+   "groups": [
+    "isTypeGate"
+   ],
+   "group_names": [
+    "Cổng / barrier"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "1 cánh",
+    "Camera không tồn tại trong tài khoản",
+    "Dừng",
+    "Mở"
+   ],
+   "automation": {
+    "timer": [
+     "Mở cả 2 cánh / Đóng cả 2 cánh / Dừng / Mở cánh 1 / Đóng cánh 1"
+    ],
+    "manual": [
+     "Mở cả 2 cánh / Đóng cả 2 cánh / Dừng / Mở cánh 1 / Đóng cánh 1"
+    ],
+    "auto_condition": [
+     "Mở cả 2 cánh / Đóng cả 2 cánh / Dừng / Mở cánh 1 / Đóng cánh 1"
+    ],
+    "auto_action": [
+     "Mở cả 2 cánh / Đóng cả 2 cánh / Dừng / Mở cánh 1 / Đóng cánh 1"
+    ],
+    "scheduled": [
+     "Mở cả 2 cánh / Đóng cả 2 cánh / Dừng / Mở cánh 1 / Đóng cánh 1"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "gatehuwfv2",
+   "const": "ROOT_TYPE_GATE_HUN_WIFI_V2",
+   "name": "Cổng thông minh HUN",
+   "aliases": [
+    "Gate HUN Wifi V2"
+   ],
+   "groups": [
+    "isTypeGate"
+   ],
+   "group_names": [
+    "Cổng / barrier"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "1 cánh",
+    "Camera không tồn tại trong tài khoản",
+    "Dừng",
+    "Mở"
+   ],
+   "automation": {
+    "timer": [
+     "Mở cả 2 cánh / Đóng cả 2 cánh / Dừng / Mở cánh 1 / Đóng cánh 1"
+    ],
+    "manual": [
+     "Mở cả 2 cánh / Đóng cả 2 cánh / Dừng / Mở cánh 1 / Đóng cánh 1"
+    ],
+    "auto_condition": [
+     "Mở cả 2 cánh / Đóng cả 2 cánh / Dừng / Mở cánh 1 / Đóng cánh 1"
+    ],
+    "auto_action": [
+     "Mở cả 2 cánh / Đóng cả 2 cánh / Dừng / Mở cánh 1 / Đóng cánh 1"
+    ],
+    "scheduled": [
+     "Mở cả 2 cánh / Đóng cả 2 cánh / Dừng / Mở cánh 1 / Đóng cánh 1"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "gatesh",
+   "const": "ROOT_TYPE_GATE_SON_HA",
+   "name": "Gate SON HA",
+   "aliases": [
+    "Gate SON HA"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [],
+   "features": [],
+   "automation": {
+    "timer": [
+     "Bật / Tắt"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "gatev2",
+   "const": "ROOT_TYPE_GATE_V2",
+   "name": "Cổng thông minh v2",
+   "aliases": [
+    "Gate V2"
+   ],
+   "groups": [
+    "isTypeGate"
+   ],
+   "group_names": [
+    "Cổng / barrier"
+   ],
+   "protocols": [],
+   "features": [
+    "Camera không tồn tại trong tài khoản"
+   ],
+   "automation": {
+    "timer": [
+     "Kích hoạt nút điều khiển cổng"
+    ],
+    "manual": [
+     "Chọn nút điều khiển cổng (Nút 1 / Nút 2 / Nút 3)"
+    ],
+    "auto_condition": [
+     "Trạng thái nút điều khiển cổng"
+    ],
+    "auto_action": [
+     "Chọn nút điều khiển cổng (Nút 1 / Nút 2 / Nút 3)"
+    ],
+    "scheduled": [
+     "Chọn nút điều khiển cổng (Nút 1 / Nút 2 / Nút 3)"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "gateway",
+   "const": "ROOT_TYPE_GATEWAY",
+   "name": "Bộ trung tâm Home Server",
+   "aliases": [
+    "Gateway"
+   ],
+   "groups": [
+    "isDeviceLan"
+   ],
+   "group_names": [
+    "Thiết bị LAN (gateway)"
+   ],
+   "protocols": [
+    "LAN / TCP qua gateway"
+   ],
+   "features": [
+    "Danh sách thiết bị trong mạng",
+    "Gateway con cấu hình",
+    "Thiết bị chờ cấu hình"
+   ],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    },
+    "not_supported": "Bộ trung tâm / Hub chỉ làm nhiệm vụ kết nối thiết bị con và lưu trữ ngữ cảnh cục bộ cho thiết bị con; bản thân Hub không có hành động hẹn giờ hay điều kiện/hành động ngữ cảnh trực tiếp."
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "gatewayv2",
+   "const": "ROOT_TYPE_GATEWAY_V2",
+   "name": "Bộ trung tâm Home Serverv2",
+   "aliases": [
+    "Gateway V2"
+   ],
+   "groups": [
+    "isDeviceLan"
+   ],
+   "group_names": [
+    "Thiết bị LAN (gateway)"
+   ],
+   "protocols": [
+    "LAN / TCP qua gateway"
+   ],
+   "features": [
+    "Danh sách thiết bị trong mạng",
+    "Gateway con cấu hình",
+    "Thiết bị chờ cấu hình"
+   ],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    },
+    "not_supported": "Bộ trung tâm / Hub chỉ làm nhiệm vụ kết nối thiết bị con và lưu trữ ngữ cảnh cục bộ cho thiết bị con; bản thân Hub không có hành động hẹn giờ hay điều kiện/hành động ngữ cảnh trực tiếp."
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "gatewayv2_ble",
+   "const": "ROOT_TYPE_GATEWAY_BLE_V2",
+   "name": "Gateway BLE V2",
+   "aliases": [
+    "Gateway BLE V2"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [
+    "Bluetooth LE"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    },
+    "not_supported": "Đây là mã định danh module/firmware BLE phụ (dùng để cập nhật OTA chip BLE cho thiết bị chính), không phải thiết bị độc lập nên không có hẹn giờ hay ngữ cảnh riêng."
+   },
+   "connectivity": "ble"
+  },
+  {
+   "root_type": "gatewayv3",
+   "const": "ROOT_TYPE_GATEWAY_HOME_KIT",
+   "name": "Bộ trung tâm HomeKit",
+   "aliases": [
+    "Gateway Home KIT"
+   ],
+   "groups": [
+    "isDeviceLan"
+   ],
+   "group_names": [
+    "Thiết bị LAN (gateway)"
+   ],
+   "protocols": [
+    "LAN / TCP qua gateway"
+   ],
+   "features": [
+    "Danh sách thiết bị trong mạng",
+    "Gateway con cấu hình",
+    "Thiết bị chờ cấu hình"
+   ],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    },
+    "not_supported": "Bộ trung tâm / Hub chỉ làm nhiệm vụ kết nối thiết bị con và lưu trữ ngữ cảnh cục bộ cho thiết bị con; bản thân Hub không có hành động hẹn giờ hay điều kiện/hành động ngữ cảnh trực tiếp."
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "gatewayv4",
+   "const": "ROOT_TYPE_GATEWAY_V4",
+   "name": "Bộ trung tâm Home Serverv4",
+   "aliases": [
+    "Gateway V4"
+   ],
+   "groups": [
+    "isDeviceLan"
+   ],
+   "group_names": [
+    "Thiết bị LAN (gateway)"
+   ],
+   "protocols": [
+    "LAN / TCP qua gateway"
+   ],
+   "features": [
+    "Danh sách thiết bị trong mạng",
+    "Gateway con cấu hình",
+    "Thiết bị chờ cấu hình"
+   ],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    },
+    "not_supported": "Bộ trung tâm / Hub chỉ làm nhiệm vụ kết nối thiết bị con và lưu trữ ngữ cảnh cục bộ cho thiết bị con; bản thân Hub không có hành động hẹn giờ hay điều kiện/hành động ngữ cảnh trực tiếp."
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "hsrf",
+   "const": "ROOT_TYPE_HS_RF",
+   "name": "RF trung tâm",
+   "aliases": [
+    "HS RF"
+   ],
+   "groups": [
+    "isTypeHsRf"
+   ],
+   "group_names": [
+    "RF Hub / RF trung tâm"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)",
+    "RF 433MHz"
+   ],
+   "features": [
+    "Chọn loại thiết bị",
+    "Học lệnh RF tùy chỉnh",
+    "Học lệnh cửa cuốn",
+    "Học lệnh quạt",
+    "Học lệnh rèm",
+    "Học lệnh thiết bị RF",
+    "RF mời member",
+    "Thêm học lệnh tuỳ biến"
+   ],
+   "automation": {
+    "timer": [
+     "Bật chuông / Tắt chuông"
+    ],
+    "manual": [
+     "Bật chuông / Tắt chuông"
+    ],
+    "auto_condition": [],
+    "auto_action": [
+     "Bật chuông / Tắt chuông"
+    ],
+    "scheduled": [
+     "Bật chuông / Tắt chuông"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "rf"
+  },
+  {
+   "root_type": "hsrfv2",
+   "const": "ROOT_TYPE_HS_RF_V2",
+   "name": "RF trung tâm v2",
+   "aliases": [
+    "HS RF V2"
+   ],
+   "groups": [
+    "isTypeHsRf"
+   ],
+   "group_names": [
+    "RF Hub / RF trung tâm"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)",
+    "RF 433MHz"
+   ],
+   "features": [
+    "Chọn loại thiết bị",
+    "Học lệnh RF tùy chỉnh",
+    "Học lệnh cửa cuốn",
+    "Học lệnh quạt",
+    "Học lệnh rèm",
+    "Học lệnh thiết bị RF",
+    "RF mời member",
+    "Thêm học lệnh tuỳ biến"
+   ],
+   "automation": {
+    "timer": [
+     "Bật chuông / Tắt chuông"
+    ],
+    "manual": [
+     "Bật chuông / Tắt chuông"
+    ],
+    "auto_condition": [],
+    "auto_action": [
+     "Bật chuông / Tắt chuông"
+    ],
+    "scheduled": [
+     "Bật chuông / Tắt chuông"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "rf"
+  },
+  {
+   "root_type": "hubslock",
+   "const": "ROOT_TYPE_HUB_HNN_SLOCK",
+   "name": "Bộ trung tâm khoá",
+   "aliases": [
+    "HUB HNN Slock"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [
+    "MQTT (Wi-Fi)"
+   ],
+   "features": [
+    "Hiện bộ trung tâm chưa được kết nối với khoá nào",
+    "Thêm khóa to hub"
+   ],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    },
+    "not_supported": "Bộ trung tâm / Hub chỉ làm nhiệm vụ kết nối thiết bị con và lưu trữ ngữ cảnh cục bộ cho thiết bị con; bản thân Hub không có hành động hẹn giờ hay điều kiện/hành động ngữ cảnh trực tiếp."
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "iogateway",
+   "const": "ROOT_TYPE_MULTI_FUNCTION_IO_MODULE",
+   "name": "Bộ đa năng công nghiệp",
+   "aliases": [
+    "Multi Function IO Module"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)"
+   ],
+   "features": [
+    "Chỉnh sửa value cảm biến io module",
+    "Cảm biến",
+    "Thông tin con io module",
+    "Trạng thái đầu vào"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt"
+    ],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [
+      "Lưu thiết bị"
+     ],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "irchild",
+   "const": "ROOT_TYPE_IR_CHILD",
+   "name": "Thiết bị hồng ngoại đã học",
+   "aliases": [
+    "IR Child",
+    "remote điều hòa/TV"
+   ],
+   "groups": [
+    "isTypeIRChild"
+   ],
+   "group_names": [
+    "IR Child (remote ảo)"
+   ],
+   "protocols": [
+    "Hồng ngoại (IR)"
+   ],
+   "features": [
+    "Hẹn giờ tắt nhanh",
+    "Học lệnh điều hòa",
+    "Nhiệt độ xung quanh",
+    "Nhiệt độ, độ ẩm xung quanh",
+    "Thay đổi nhiệt độ",
+    "Tên Remote"
+   ],
+   "automation": {
+    "timer": [
+     "Điều khiển điều hoà / Phím remote đã học"
+    ],
+    "manual": [
+     "Điều khiển điều hoà / Phím remote đã học"
+    ],
+    "auto_condition": [],
+    "auto_action": [
+     "Điều khiển điều hoà / Phím remote đã học"
+    ],
+    "scheduled": [
+     "Điều khiển điều hoà / Phím remote đã học"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "ir"
+  },
+  {
+   "root_type": "irchildv2",
+   "const": "ROOT_TYPE_IR_CHILD_V2",
+   "name": "Thiết bị hồng ngoại con V2",
+   "aliases": [
+    "IR Child V2",
+    "remote điều hòa/TV V2"
+   ],
+   "groups": [
+    "isTypeIRChild"
+   ],
+   "group_names": [
+    "IR Child (remote ảo)"
+   ],
+   "protocols": [
+    "Hồng ngoại (IR)"
+   ],
+   "features": [
+    "Hẹn giờ tắt nhanh",
+    "Học lệnh điều hòa",
+    "Nhiệt độ xung quanh",
+    "Nhiệt độ, độ ẩm xung quanh",
+    "Thay đổi nhiệt độ",
+    "Tên Remote"
+   ],
+   "automation": {
+    "timer": [
+     "Điều khiển điều hoà / Phím remote đã học"
+    ],
+    "manual": [
+     "Điều khiển điều hoà / Phím remote đã học"
+    ],
+    "auto_condition": [
+     "Trạng thái điều hoà (hỗ trợ bản IR Pro)"
+    ],
+    "auto_action": [
+     "Điều khiển điều hoà / Phím remote đã học"
+    ],
+    "scheduled": [
+     "Điều khiển điều hoà / Phím remote đã học"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "ir"
+  },
+  {
+   "root_type": "irchildv3",
+   "const": "ROOT_TYPE_IR_CHILD_V3",
+   "name": "Thiết bị hồng ngoại con V3",
+   "aliases": [
+    "IR Child V3",
+    "remote điều hòa/TV V3"
+   ],
+   "groups": [
+    "isTypeIRChild"
+   ],
+   "group_names": [
+    "IR Child (remote ảo)"
+   ],
+   "protocols": [
+    "Hồng ngoại (IR)"
+   ],
+   "features": [
+    "Hẹn giờ tắt nhanh",
+    "Học lệnh điều hòa",
+    "Nhiệt độ xung quanh",
+    "Nhiệt độ, độ ẩm xung quanh",
+    "Thay đổi nhiệt độ",
+    "Tên Remote"
+   ],
+   "automation": {
+    "timer": [
+     "Điều khiển điều hoà / Phím remote đã học"
+    ],
+    "manual": [
+     "Điều khiển điều hoà / Phím remote đã học"
+    ],
+    "auto_condition": [
+     "Trạng thái điều hoà (hỗ trợ bản IR Pro)"
+    ],
+    "auto_action": [
+     "Điều khiển điều hoà / Phím remote đã học"
+    ],
+    "scheduled": [
+     "Điều khiển điều hoà / Phím remote đã học"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "ir"
+  },
+  {
+   "root_type": "irchildv4",
+   "const": "ROOT_TYPE_IR_CHILD_V4",
+   "name": "Thiết bị hồng ngoại con V4",
+   "aliases": [
+    "IR Child V4",
+    "remote điều hòa/TV V4"
+   ],
+   "groups": [
+    "isTypeIRChild"
+   ],
+   "group_names": [
+    "IR Child (remote ảo)"
+   ],
+   "protocols": [
+    "Hồng ngoại (IR)"
+   ],
+   "features": [
+    "Hẹn giờ tắt nhanh",
+    "Học lệnh điều hòa",
+    "Nhiệt độ xung quanh",
+    "Nhiệt độ, độ ẩm xung quanh",
+    "Thay đổi nhiệt độ",
+    "Tên Remote"
+   ],
+   "automation": {
+    "timer": [
+     "Điều khiển điều hoà / Phím remote đã học"
+    ],
+    "manual": [
+     "Điều khiển điều hoà / Phím remote đã học"
+    ],
+    "auto_condition": [
+     "Trạng thái điều hoà (hỗ trợ bản IR Pro)"
+    ],
+    "auto_action": [
+     "Điều khiển điều hoà / Phím remote đã học"
+    ],
+    "scheduled": [
+     "Điều khiển điều hoà / Phím remote đã học"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "ir"
+  },
+  {
+   "root_type": "irwifi",
+   "const": "ROOT_TYPE_IR_WIFI",
+   "name": "Bộ điều khiển hồng ngoại",
+   "aliases": [
+    "IR Hub",
+    "IR Wifi",
+    "IR Wi‑Fi"
+   ],
+   "groups": [
+    "isTypeIR"
+   ],
+   "group_names": [
+    "IR Hub"
+   ],
+   "protocols": [
+    "Hồng ngoại (IR)"
+   ],
+   "features": [
+    "Chọn giao diện",
+    "Chọn hãng",
+    "Giao diện chung",
+    "Home remote tùy chỉnh hồng ngoại",
+    "Hoàn thành",
+    "Học lệnh Quạt",
+    "Học lệnh Đầu đĩa",
+    "Học lệnh điều hòa",
+    "Nhận diện điều khiển điều hoà",
+    "Request thêm new remote điều hòa",
+    "Thiết bị trung tâm hồng ngoại",
+    "Thêm TV",
+    "Thêm học lệnh tuỳ biến",
+    "Thêm điều hòa",
+    "Tìm kiếm",
+    "Điều khiển TV",
+    "Điều khiển điều hòa"
+   ],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [
+     "Điều khiển qua thiết bị hồng ngoại con"
+    ],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "ir"
+  },
+  {
+   "root_type": "irwifiv2",
+   "const": "ROOT_TYPE_IR_WIFI_V2",
+   "name": "Bộ điều khiển hồng ngoại v2",
+   "aliases": [
+    "IR Hub V2",
+    "IR Wifi V2",
+    "IR Wi‑Fi V2"
+   ],
+   "groups": [
+    "isTypeIR"
+   ],
+   "group_names": [
+    "IR Hub"
+   ],
+   "protocols": [
+    "Hồng ngoại (IR)"
+   ],
+   "features": [
+    "Chọn giao diện",
+    "Chọn hãng",
+    "Giao diện chung",
+    "Home remote tùy chỉnh hồng ngoại",
+    "Hoàn thành",
+    "Học lệnh Quạt",
+    "Học lệnh Đầu đĩa",
+    "Học lệnh điều hòa",
+    "Nhận diện điều khiển điều hoà",
+    "Request thêm new remote điều hòa",
+    "Thiết bị trung tâm hồng ngoại",
+    "Thêm TV",
+    "Thêm học lệnh tuỳ biến",
+    "Thêm điều hòa",
+    "Tìm kiếm",
+    "Điều khiển TV",
+    "Điều khiển điều hòa"
+   ],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [
+     "Điều khiển qua thiết bị hồng ngoại con"
+    ],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "ir"
+  },
+  {
+   "root_type": "irwifiv3",
+   "const": "ROOT_TYPE_IR_WIFI_V3",
+   "name": "Bộ điều khiển hồng ngoại v3",
+   "aliases": [
+    "IR Hub V3",
+    "IR Wifi V3",
+    "IR Wi‑Fi V3"
+   ],
+   "groups": [
+    "isTypeIR"
+   ],
+   "group_names": [
+    "IR Hub"
+   ],
+   "protocols": [
+    "Hồng ngoại (IR)"
+   ],
+   "features": [
+    "Chọn giao diện",
+    "Chọn hãng",
+    "Giao diện chung",
+    "Home remote tùy chỉnh hồng ngoại",
+    "Hoàn thành",
+    "Học lệnh Quạt",
+    "Học lệnh Đầu đĩa",
+    "Học lệnh điều hòa",
+    "Nhận diện điều khiển điều hoà",
+    "Request thêm new remote điều hòa",
+    "Thiết bị trung tâm hồng ngoại",
+    "Thêm TV",
+    "Thêm học lệnh tuỳ biến",
+    "Thêm điều hòa",
+    "Tìm kiếm",
+    "Điều khiển TV",
+    "Điều khiển điều hòa"
+   ],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Điều kiện trạng thái điều hoà (IR Pro)"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "ir"
+  },
+  {
+   "root_type": "irwifiv4",
+   "const": "ROOT_TYPE_IR_WIFI_V4",
+   "name": "Bộ điều khiển hồng ngoại v4",
+   "aliases": [
+    "IR Hub V4",
+    "IR Wifi V4",
+    "IR Wi‑Fi V4"
+   ],
+   "groups": [
+    "isTypeIR"
+   ],
+   "group_names": [
+    "IR Hub"
+   ],
+   "protocols": [
+    "Hồng ngoại (IR)"
+   ],
+   "features": [
+    "Chọn giao diện",
+    "Chọn hãng",
+    "Giao diện chung",
+    "Home remote tùy chỉnh hồng ngoại",
+    "Hoàn thành",
+    "Học lệnh Quạt",
+    "Học lệnh Đầu đĩa",
+    "Học lệnh điều hòa",
+    "Nhận diện điều khiển điều hoà",
+    "Request thêm new remote điều hòa",
+    "Thiết bị trung tâm hồng ngoại",
+    "Thêm TV",
+    "Thêm học lệnh tuỳ biến",
+    "Thêm điều hòa",
+    "Tìm kiếm",
+    "Điều khiển TV",
+    "Điều khiển điều hòa"
+   ],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Điều kiện trạng thái điều hoà (IR Pro)"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "ir"
+  },
+  {
+   "root_type": "lhrtcsw",
+   "const": "ROOT_TYPE_LAHU_SWITCH_RTC",
+   "name": "Công tắc Lahu RTC",
+   "aliases": [
+    "Lahu Switch RTC"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt"
+    ],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [
+      "Lưu thiết bị"
+     ],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "lhswitch",
+   "const": "ROOT_TYPE_LAHU_SWITCH",
+   "name": "Công tắc Lahu",
+   "aliases": [
+    "Lahu Switch"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "lhswitch2v",
+   "const": "ROOT_TYPE_LAHU_SWITCH_V2",
+   "name": "Công tắc Lahu V2",
+   "aliases": [
+    "Lahu Switch V2"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "lhswitch3v",
+   "const": "ROOT_TYPE_LAHU_SWITCH_V3",
+   "name": "Công tắc Lahu V3",
+   "aliases": [
+    "Lahu Switch V3"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "nswitch",
+   "const": "ROOT_TYPE_NIMA_SWITCH",
+   "name": "Nima Switch",
+   "aliases": [
+    "Nima Switch"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "ocswifi",
+   "const": "ROOT_TYPE_OCS_WIFI",
+   "name": "Cảm biến cửa wifi",
+   "aliases": [
+    "OCS Wifi"
+   ],
+   "groups": [
+    "isTypeDSensor"
+   ],
+   "group_names": [
+    "Cảm biến cửa"
+   ],
+   "protocols": [],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Mở cửa",
+     "Quá thời gian đóng cửa",
+     "Đóng cửa"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu thiết bị hoặc Server",
+      "Lưu Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "radar_wc",
+   "const": "ROOT_TYPE_RADA_WC",
+   "name": "Đèn điều hoà nhà tắm",
+   "aliases": [
+    "Rada WC",
+    "Radar WC",
+    "bộ sưởi nhà tắm"
+   ],
+   "groups": [
+    "isTypeRada",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Các thiết bị Rada",
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)"
+   ],
+   "features": [
+    "Quạt hút",
+    "Quạt thổi",
+    "Tự động tắt sau"
+   ],
+   "automation": {
+    "timer": [
+     "Điều khiển nhiều nút (Bật / Tắt / Giữ nguyên)"
+    ],
+    "manual": [
+     "Chọn nút (Bật / Tắt / Giữ nguyên)"
+    ],
+    "auto_condition": [],
+    "auto_action": [
+     "Chọn nút (Bật / Tắt / Giữ nguyên)"
+    ],
+    "scheduled": [
+     "Chọn nút (Bật / Tắt / Giữ nguyên)"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu thiết bị hoặc Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "radav1",
+   "const": "ROOT_TYPE_RADA",
+   "name": "Cảm biến hiện diện",
+   "aliases": [
+    "Rada",
+    "Rada V1",
+    "Radar V1",
+    "cảm biến hiện diện"
+   ],
+   "groups": [
+    "isTypeRada",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Các thiết bị Rada",
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [
+     "Bật / Tắt (kênh công tắc hoặc kịch bản cảm biến)"
+    ],
+    "manual": [
+     "Bật / Tắt (nếu có kênh công tắc)"
+    ],
+    "auto_condition": [
+     "Phát hiện người / Không phát hiện người · Sáng / Tối"
+    ],
+    "auto_action": [
+     "Bật / Tắt (nếu có kênh công tắc)"
+    ],
+    "scheduled": [
+     "Bật / Tắt (nếu có kênh công tắc)"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "radav2",
+   "const": "ROOT_TYPE_RADA_V2",
+   "name": "Cảm biến hiện diện",
+   "aliases": [
+    "Rada V2",
+    "Radar V2",
+    "cảm biến hiện diện"
+   ],
+   "groups": [
+    "isTypeRada",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Các thiết bị Rada",
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [
+     "Bật / Tắt (kênh công tắc hoặc kịch bản cảm biến)"
+    ],
+    "manual": [
+     "Bật / Tắt (nếu có kênh công tắc)"
+    ],
+    "auto_condition": [
+     "Phát hiện người / Không phát hiện người · Sáng / Tối"
+    ],
+    "auto_action": [
+     "Bật / Tắt (nếu có kênh công tắc)"
+    ],
+    "scheduled": [
+     "Bật / Tắt (nếu có kênh công tắc)"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "radav3",
+   "const": "ROOT_TYPE_RADA_V3",
+   "name": "Cảm biến hiện diện",
+   "aliases": [
+    "Rada V3",
+    "Radar V3",
+    "cảm biến hiện diện"
+   ],
+   "groups": [
+    "isTypeRada",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Các thiết bị Rada",
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [
+     "Bật / Tắt (kênh công tắc hoặc kịch bản cảm biến)"
+    ],
+    "manual": [
+     "Bật / Tắt (nếu có kênh công tắc)"
+    ],
+    "auto_condition": [
+     "Phát hiện người / Không phát hiện người · Sáng / Tối"
+    ],
+    "auto_action": [
+     "Bật / Tắt (nếu có kênh công tắc)"
+    ],
+    "scheduled": [
+     "Bật / Tắt (nếu có kênh công tắc)"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "radav4",
+   "const": "ROOT_TYPE_RADA_V4",
+   "name": "Cảm biến hiện diện",
+   "aliases": [
+    "Rada V4",
+    "Radar V4",
+    "cảm biến hiện diện"
+   ],
+   "groups": [
+    "isTypeRada",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Các thiết bị Rada",
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [
+     "Bật / Tắt (kênh công tắc hoặc kịch bản cảm biến)"
+    ],
+    "manual": [
+     "Bật / Tắt (nếu có kênh công tắc)"
+    ],
+    "auto_condition": [
+     "Phát hiện người / Không phát hiện người · Sáng / Tối"
+    ],
+    "auto_action": [
+     "Bật / Tắt (nếu có kênh công tắc)"
+    ],
+    "scheduled": [
+     "Bật / Tắt (nếu có kênh công tắc)"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "radav5",
+   "const": "ROOT_TYPE_RADA_V5",
+   "name": "Cảm biến hiện diện",
+   "aliases": [
+    "Rada V5",
+    "Radar V5",
+    "cảm biến hiện diện"
+   ],
+   "groups": [
+    "isTypeRada",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Các thiết bị Rada",
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [
+     "Bật / Tắt (kênh công tắc hoặc kịch bản cảm biến)"
+    ],
+    "manual": [
+     "Bật / Tắt (nếu có kênh công tắc)"
+    ],
+    "auto_condition": [
+     "Phát hiện người / Không phát hiện người · Sáng / Tối"
+    ],
+    "auto_action": [
+     "Bật / Tắt (nếu có kênh công tắc)"
+    ],
+    "scheduled": [
+     "Bật / Tắt (nếu có kênh công tắc)"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "rfbtn",
+   "const": "ROOT_TYPE_RF_BTN_COLLECTION",
+   "name": "Nút ấn ngữ cảnh RF",
+   "aliases": [
+    "RF BTN Collection",
+    "RF Button Collection"
+   ],
+   "groups": [
+    "isChildRfCenter"
+   ],
+   "group_names": [
+    "Thiết bị RF con"
+   ],
+   "protocols": [
+    "RF 433MHz"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Tín hiệu kích hoạt cảm biến / nút bấm RF"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "rf"
+  },
+  {
+   "root_type": "rfchild",
+   "const": "ROOT_TYPE_RF_CHILD",
+   "name": "Thiết bị RF học lệnh",
+   "aliases": [
+    "RF Child",
+    "thiết bị RF tùy chỉnh"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [
+    "RF 433MHz"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [
+     "Điều khiển điều hoà / Phím remote đã học"
+    ],
+    "manual": [
+     "Điều khiển điều hoà / Phím remote đã học"
+    ],
+    "auto_condition": [],
+    "auto_action": [
+     "Điều khiển điều hoà / Phím remote đã học"
+    ],
+    "scheduled": [
+     "Điều khiển điều hoà / Phím remote đã học"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "rf"
+  },
+  {
+   "root_type": "rfdb",
+   "const": "ROOT_TYPE_RF_DOOR_BELL",
+   "name": "Nút Ấn chuông NOKA",
+   "aliases": [
+    "RF Door Bell"
+   ],
+   "groups": [
+    "isChildRfCenter"
+   ],
+   "group_names": [
+    "Thiết bị RF con"
+   ],
+   "protocols": [
+    "RF 433MHz"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [
+     "Phát nhạc chuông cửa"
+    ],
+    "auto_condition": [],
+    "auto_action": [
+     "Phát nhạc chuông cửa"
+    ],
+    "scheduled": [
+     "Phát nhạc chuông cửa"
+    ],
+    "storage": {
+     "timer": [],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "rf"
+  },
+  {
+   "root_type": "rfdbv2",
+   "const": "ROOT_TYPE_RF_DOOR_BELL_V2",
+   "name": "Chuông cửa RF v2",
+   "aliases": [
+    "RF Door Bell V2"
+   ],
+   "groups": [
+    "isChildRfCenter"
+   ],
+   "group_names": [
+    "Thiết bị RF con"
+   ],
+   "protocols": [
+    "RF 433MHz"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [
+     "Phát nhạc chuông cửa"
+    ],
+    "auto_condition": [],
+    "auto_action": [
+     "Phát nhạc chuông cửa"
+    ],
+    "scheduled": [
+     "Phát nhạc chuông cửa"
+    ],
+    "storage": {
+     "timer": [],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "rf"
+  },
+  {
+   "root_type": "rfmos",
+   "const": "ROOT_TYPE_RF_MOTION",
+   "name": "Cảm biến chuyển động RF",
+   "aliases": [
+    "RF Motion",
+    "RF Motion Sensor"
+   ],
+   "groups": [
+    "isChildRfCenter"
+   ],
+   "group_names": [
+    "Thiết bị RF con"
+   ],
+   "protocols": [
+    "RF 433MHz"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Tín hiệu kích hoạt cảm biến / nút bấm RF"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "rf"
+  },
+  {
+   "root_type": "rfocs",
+   "const": "ROOT_TYPE_RF_DOOR",
+   "name": "Cảm biến cửa RF",
+   "aliases": [
+    "RF Door",
+    "RF Door Sensor"
+   ],
+   "groups": [
+    "isChildRfCenter"
+   ],
+   "group_names": [
+    "Thiết bị RF con"
+   ],
+   "protocols": [
+    "RF 433MHz"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Tín hiệu kích hoạt cảm biến / nút bấm RF"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "rf"
+  },
+  {
+   "root_type": "rfrm",
+   "const": "ROOT_TYPE_RF_REMOTE",
+   "name": "Remote RF",
+   "aliases": [
+    "RF Remote"
+   ],
+   "groups": [
+    "isChildRfCenter"
+   ],
+   "group_names": [
+    "Thiết bị RF con"
+   ],
+   "protocols": [
+    "RF 433MHz"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Tín hiệu kích hoạt cảm biến / nút bấm RF"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "rf"
+  },
+  {
+   "root_type": "rfsms",
+   "const": "ROOT_TYPE_RF_SMOKE",
+   "name": "Cảm biến khói RF",
+   "aliases": [
+    "RF Smoke",
+    "RF Smoke Sensor"
+   ],
+   "groups": [
+    "isChildRfCenter"
+   ],
+   "group_names": [
+    "Thiết bị RF con"
+   ],
+   "protocols": [
+    "RF 433MHz"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Tín hiệu kích hoạt cảm biến / nút bấm RF"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "rf"
+  },
+  {
+   "root_type": "rfsos",
+   "const": "ROOT_TYPE_RF_SOS_BTN",
+   "name": "Nút SOS RF",
+   "aliases": [
+    "RF SOS BTN",
+    "RF SOS Button"
+   ],
+   "groups": [
+    "isChildRfCenter"
+   ],
+   "group_names": [
+    "Thiết bị RF con"
+   ],
+   "protocols": [
+    "RF 433MHz"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Tín hiệu kích hoạt cảm biến / nút bấm RF"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "rf"
+  },
+  {
+   "root_type": "scenario_sw6",
+   "const": "ROOT_TYPE_NEO_R6",
+   "name": "Công tắc ngữ cảnh",
+   "aliases": [
+    "NEO R6",
+    "Neo R6",
+    "công tắc kịch bản",
+    "công tắc ngữ cảnh",
+    "neo_r6"
+   ],
+   "groups": [
+    "isDeviceLan"
+   ],
+   "group_names": [
+    "Thiết bị LAN (gateway)"
+   ],
+   "protocols": [
+    "LAN / TCP qua gateway"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Sự kiện bấm nút ngữ cảnh (6 nút)"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu thiết bị hoặc Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "sdoor",
+   "const": "ROOT_TYPE_DOOR",
+   "name": "Door",
+   "aliases": [
+    "Door"
+   ],
+   "groups": [
+    "isTypeDoor"
+   ],
+   "group_names": [
+    "Cửa cuốn / cửa cổng"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "Camera không tồn tại trong tài khoản",
+    "Chỉnh sửa hẹn giờ",
+    "Cài đặt độ cao của cửa cuốn.",
+    "Cửa khóa. Bấm mở khóa để mở cửa ngay",
+    "Danh sách gợi ý xem",
+    "HƯỚNG DẪN ĐIỀU KHIỂN THIẾT BỊ",
+    "Tay RF đang yếu pin",
+    "Thanh toán thông tin"
+   ],
+   "automation": {
+    "timer": [
+     "Khoá cửa / Mở khoá cửa / Mở cửa"
+    ],
+    "manual": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "auto_condition": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Cửa bị cậy / Cửa bị kẹt"
+    ],
+    "auto_action": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "scheduled": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "sdoor10",
+   "const": "ROOT_TYPE_DOOR_10",
+   "name": "Door 10",
+   "aliases": [
+    "Door 10"
+   ],
+   "groups": [
+    "isTypeDoor"
+   ],
+   "group_names": [
+    "Cửa cuốn / cửa cổng"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "Camera không tồn tại trong tài khoản",
+    "Chỉnh sửa hẹn giờ",
+    "Cài đặt độ cao của cửa cuốn.",
+    "Cửa khóa. Bấm mở khóa để mở cửa ngay",
+    "Danh sách gợi ý xem",
+    "HƯỚNG DẪN ĐIỀU KHIỂN THIẾT BỊ",
+    "Tay RF đang yếu pin",
+    "Thanh toán thông tin"
+   ],
+   "automation": {
+    "timer": [
+     "Khoá cửa / Mở khoá cửa / Mở cửa",
+     "Mở cửa theo phần trăm"
+    ],
+    "manual": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "auto_condition": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Cửa bị cậy / Cửa bị kẹt"
+    ],
+    "auto_action": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Dừng khi cửa đang đóng / Mở khi cửa đang đóng"
+    ],
+    "scheduled": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "sdoor11",
+   "const": "ROOT_TYPE_DOOR_11",
+   "name": "Door 11",
+   "aliases": [
+    "Door 11"
+   ],
+   "groups": [
+    "isTypeDoor"
+   ],
+   "group_names": [
+    "Cửa cuốn / cửa cổng"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "Camera không tồn tại trong tài khoản",
+    "Chỉnh sửa hẹn giờ",
+    "Cài đặt độ cao của cửa cuốn.",
+    "Cửa khóa. Bấm mở khóa để mở cửa ngay",
+    "Danh sách gợi ý xem",
+    "HƯỚNG DẪN ĐIỀU KHIỂN THIẾT BỊ",
+    "Tay RF đang yếu pin",
+    "Thanh toán thông tin"
+   ],
+   "automation": {
+    "timer": [
+     "Khoá cửa / Mở khoá cửa / Mở cửa",
+     "Mở cửa theo phần trăm"
+    ],
+    "manual": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "auto_condition": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Cửa bị cậy / Cửa bị kẹt"
+    ],
+    "auto_action": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Dừng khi cửa đang đóng / Mở khi cửa đang đóng"
+    ],
+    "scheduled": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "sdoor12",
+   "const": "ROOT_TYPE_DOOR_12",
+   "name": "Door 12",
+   "aliases": [
+    "Door 12"
+   ],
+   "groups": [
+    "isTypeDoor"
+   ],
+   "group_names": [
+    "Cửa cuốn / cửa cổng"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "Camera không tồn tại trong tài khoản",
+    "Chỉnh sửa hẹn giờ",
+    "Cài đặt độ cao của cửa cuốn.",
+    "Cửa khóa. Bấm mở khóa để mở cửa ngay",
+    "Danh sách gợi ý xem",
+    "HƯỚNG DẪN ĐIỀU KHIỂN THIẾT BỊ",
+    "Tay RF đang yếu pin",
+    "Thanh toán thông tin"
+   ],
+   "automation": {
+    "timer": [
+     "Khoá cửa / Mở khoá cửa / Mở cửa",
+     "Mở cửa theo phần trăm"
+    ],
+    "manual": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "auto_condition": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Cửa bị cậy / Cửa bị kẹt"
+    ],
+    "auto_action": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Dừng khi cửa đang đóng / Mở khi cửa đang đóng"
+    ],
+    "scheduled": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "sdoor13",
+   "const": "ROOT_TYPE_DOOR_13",
+   "name": "Door 13",
+   "aliases": [
+    "Door 13"
+   ],
+   "groups": [
+    "isTypeDoor"
+   ],
+   "group_names": [
+    "Cửa cuốn / cửa cổng"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "Camera không tồn tại trong tài khoản",
+    "Chỉnh sửa hẹn giờ",
+    "Cài đặt độ cao của cửa cuốn.",
+    "Cửa khóa. Bấm mở khóa để mở cửa ngay",
+    "Danh sách gợi ý xem",
+    "HƯỚNG DẪN ĐIỀU KHIỂN THIẾT BỊ",
+    "Tay RF đang yếu pin",
+    "Thanh toán thông tin"
+   ],
+   "automation": {
+    "timer": [
+     "Khoá cửa / Mở khoá cửa / Mở cửa",
+     "Mở cửa theo phần trăm"
+    ],
+    "manual": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "auto_condition": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Cửa bị cậy / Cửa bị kẹt"
+    ],
+    "auto_action": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Dừng khi cửa đang đóng / Mở khi cửa đang đóng"
+    ],
+    "scheduled": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "sdoor14",
+   "const": "ROOT_TYPE_DOOR_14",
+   "name": "Door 14",
+   "aliases": [
+    "Door 14"
+   ],
+   "groups": [
+    "isTypeDoor"
+   ],
+   "group_names": [
+    "Cửa cuốn / cửa cổng"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "Camera không tồn tại trong tài khoản",
+    "Chỉnh sửa hẹn giờ",
+    "Cài đặt độ cao của cửa cuốn.",
+    "Cửa khóa. Bấm mở khóa để mở cửa ngay",
+    "Danh sách gợi ý xem",
+    "HƯỚNG DẪN ĐIỀU KHIỂN THIẾT BỊ",
+    "Tay RF đang yếu pin",
+    "Thanh toán thông tin"
+   ],
+   "automation": {
+    "timer": [
+     "Khoá cửa / Mở khoá cửa / Mở cửa",
+     "Mở cửa theo phần trăm"
+    ],
+    "manual": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "auto_condition": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Cửa bị cậy / Cửa bị kẹt"
+    ],
+    "auto_action": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Dừng khi cửa đang đóng / Mở khi cửa đang đóng"
+    ],
+    "scheduled": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "sdoor2",
+   "const": "ROOT_TYPE_DOOR_2",
+   "name": "Door 2",
+   "aliases": [
+    "Door 2"
+   ],
+   "groups": [
+    "isTypeDoor"
+   ],
+   "group_names": [
+    "Cửa cuốn / cửa cổng"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "Camera không tồn tại trong tài khoản",
+    "Chỉnh sửa hẹn giờ",
+    "Cài đặt độ cao của cửa cuốn.",
+    "Cửa khóa. Bấm mở khóa để mở cửa ngay",
+    "Danh sách gợi ý xem",
+    "HƯỚNG DẪN ĐIỀU KHIỂN THIẾT BỊ",
+    "Tay RF đang yếu pin",
+    "Thanh toán thông tin"
+   ],
+   "automation": {
+    "timer": [
+     "Khoá cửa / Mở khoá cửa / Mở cửa"
+    ],
+    "manual": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "auto_condition": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Cửa bị cậy / Cửa bị kẹt"
+    ],
+    "auto_action": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "scheduled": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "sdoor2_ble",
+   "const": "ROOT_TYPE_DOOR_BLE_2",
+   "name": "Door BLE 2",
+   "aliases": [
+    "Door BLE 2"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [
+    "Bluetooth LE"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    },
+    "not_supported": "Đây là mã định danh module/firmware BLE phụ (dùng để cập nhật OTA chip BLE cho thiết bị chính), không phải thiết bị độc lập nên không có hẹn giờ hay ngữ cảnh riêng."
+   },
+   "connectivity": "ble"
+  },
+  {
+   "root_type": "sdoor3",
+   "const": "ROOT_TYPE_DOOR_3",
+   "name": "Door 3",
+   "aliases": [
+    "Door 3"
+   ],
+   "groups": [
+    "isTypeDoor"
+   ],
+   "group_names": [
+    "Cửa cuốn / cửa cổng"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "Camera không tồn tại trong tài khoản",
+    "Chỉnh sửa hẹn giờ",
+    "Cài đặt độ cao của cửa cuốn.",
+    "Cửa khóa. Bấm mở khóa để mở cửa ngay",
+    "Danh sách gợi ý xem",
+    "HƯỚNG DẪN ĐIỀU KHIỂN THIẾT BỊ",
+    "Tay RF đang yếu pin",
+    "Thanh toán thông tin"
+   ],
+   "automation": {
+    "timer": [
+     "Khoá cửa / Mở khoá cửa / Mở cửa"
+    ],
+    "manual": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "auto_condition": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Cửa bị cậy / Cửa bị kẹt"
+    ],
+    "auto_action": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "scheduled": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "sdoor3_ble",
+   "const": "ROOT_TYPE_DOOR_BLE_3",
+   "name": "Door BLE 3",
+   "aliases": [
+    "Door BLE 3"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [
+    "Bluetooth LE"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    },
+    "not_supported": "Đây là mã định danh module/firmware BLE phụ (dùng để cập nhật OTA chip BLE cho thiết bị chính), không phải thiết bị độc lập nên không có hẹn giờ hay ngữ cảnh riêng."
+   },
+   "connectivity": "ble"
+  },
+  {
+   "root_type": "sdoor4",
+   "const": "ROOT_TYPE_DOOR_4",
+   "name": "Door 4",
+   "aliases": [
+    "Door 4"
+   ],
+   "groups": [
+    "isTypeDoor"
+   ],
+   "group_names": [
+    "Cửa cuốn / cửa cổng"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "Camera không tồn tại trong tài khoản",
+    "Chỉnh sửa hẹn giờ",
+    "Cài đặt độ cao của cửa cuốn.",
+    "Cửa khóa. Bấm mở khóa để mở cửa ngay",
+    "Danh sách gợi ý xem",
+    "HƯỚNG DẪN ĐIỀU KHIỂN THIẾT BỊ",
+    "Tay RF đang yếu pin",
+    "Thanh toán thông tin"
+   ],
+   "automation": {
+    "timer": [
+     "Khoá cửa / Mở khoá cửa / Mở cửa"
+    ],
+    "manual": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "auto_condition": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Cửa bị cậy / Cửa bị kẹt"
+    ],
+    "auto_action": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "scheduled": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "sdoor5",
+   "const": "ROOT_TYPE_DOOR_5",
+   "name": "Door 5",
+   "aliases": [
+    "Door 5"
+   ],
+   "groups": [
+    "isTypeDoor"
+   ],
+   "group_names": [
+    "Cửa cuốn / cửa cổng"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "Camera không tồn tại trong tài khoản",
+    "Chỉnh sửa hẹn giờ",
+    "Cài đặt độ cao của cửa cuốn.",
+    "Cửa khóa. Bấm mở khóa để mở cửa ngay",
+    "Danh sách gợi ý xem",
+    "HƯỚNG DẪN ĐIỀU KHIỂN THIẾT BỊ",
+    "Tay RF đang yếu pin",
+    "Thanh toán thông tin"
+   ],
+   "automation": {
+    "timer": [
+     "Khoá cửa / Mở khoá cửa / Mở cửa"
+    ],
+    "manual": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "auto_condition": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Cửa bị cậy / Cửa bị kẹt"
+    ],
+    "auto_action": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "scheduled": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "sdoor5_ble",
+   "const": "ROOT_TYPE_DOOR_BLE_5",
+   "name": "Door BLE 5",
+   "aliases": [
+    "Door BLE 5"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [
+    "Bluetooth LE"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    },
+    "not_supported": "Đây là mã định danh module/firmware BLE phụ (dùng để cập nhật OTA chip BLE cho thiết bị chính), không phải thiết bị độc lập nên không có hẹn giờ hay ngữ cảnh riêng."
+   },
+   "connectivity": "ble"
+  },
+  {
+   "root_type": "sdoor6",
+   "const": "ROOT_TYPE_DOOR_6",
+   "name": "Door 6",
+   "aliases": [
+    "Door 6"
+   ],
+   "groups": [
+    "isTypeDoor"
+   ],
+   "group_names": [
+    "Cửa cuốn / cửa cổng"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "Camera không tồn tại trong tài khoản",
+    "Chỉnh sửa hẹn giờ",
+    "Cài đặt độ cao của cửa cuốn.",
+    "Cửa khóa. Bấm mở khóa để mở cửa ngay",
+    "Danh sách gợi ý xem",
+    "HƯỚNG DẪN ĐIỀU KHIỂN THIẾT BỊ",
+    "Tay RF đang yếu pin",
+    "Thanh toán thông tin"
+   ],
+   "automation": {
+    "timer": [
+     "Khoá cửa / Mở khoá cửa / Mở cửa"
+    ],
+    "manual": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "auto_condition": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Cửa bị cậy / Cửa bị kẹt"
+    ],
+    "auto_action": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "scheduled": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "sdoor7",
+   "const": "ROOT_TYPE_DOOR_7",
+   "name": "Door 7",
+   "aliases": [
+    "Door 7"
+   ],
+   "groups": [
+    "isTypeDoor"
+   ],
+   "group_names": [
+    "Cửa cuốn / cửa cổng"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "Camera không tồn tại trong tài khoản",
+    "Chỉnh sửa hẹn giờ",
+    "Cài đặt độ cao của cửa cuốn.",
+    "Cửa khóa. Bấm mở khóa để mở cửa ngay",
+    "Danh sách gợi ý xem",
+    "HƯỚNG DẪN ĐIỀU KHIỂN THIẾT BỊ",
+    "Tay RF đang yếu pin",
+    "Thanh toán thông tin"
+   ],
+   "automation": {
+    "timer": [
+     "Khoá cửa / Mở khoá cửa / Mở cửa",
+     "Mở cửa theo phần trăm"
+    ],
+    "manual": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "auto_condition": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Cửa bị cậy / Cửa bị kẹt"
+    ],
+    "auto_action": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Dừng khi cửa đang đóng / Mở khi cửa đang đóng"
+    ],
+    "scheduled": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "sdoor8",
+   "const": "ROOT_TYPE_DOOR_8",
+   "name": "Door 8",
+   "aliases": [
+    "Door 8"
+   ],
+   "groups": [
+    "isTypeDoor"
+   ],
+   "group_names": [
+    "Cửa cuốn / cửa cổng"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "Camera không tồn tại trong tài khoản",
+    "Chỉnh sửa hẹn giờ",
+    "Cài đặt độ cao của cửa cuốn.",
+    "Cửa khóa. Bấm mở khóa để mở cửa ngay",
+    "Danh sách gợi ý xem",
+    "HƯỚNG DẪN ĐIỀU KHIỂN THIẾT BỊ",
+    "Tay RF đang yếu pin",
+    "Thanh toán thông tin"
+   ],
+   "automation": {
+    "timer": [
+     "Khoá cửa / Mở khoá cửa / Mở cửa",
+     "Mở cửa theo phần trăm"
+    ],
+    "manual": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "auto_condition": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Cửa bị cậy / Cửa bị kẹt"
+    ],
+    "auto_action": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Dừng khi cửa đang đóng / Mở khi cửa đang đóng"
+    ],
+    "scheduled": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "sdoor9",
+   "const": "ROOT_TYPE_DOOR_9",
+   "name": "Door 9",
+   "aliases": [
+    "Door 9"
+   ],
+   "groups": [
+    "isTypeDoor"
+   ],
+   "group_names": [
+    "Cửa cuốn / cửa cổng"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "Camera không tồn tại trong tài khoản",
+    "Chỉnh sửa hẹn giờ",
+    "Cài đặt độ cao của cửa cuốn.",
+    "Cửa khóa. Bấm mở khóa để mở cửa ngay",
+    "Danh sách gợi ý xem",
+    "HƯỚNG DẪN ĐIỀU KHIỂN THIẾT BỊ",
+    "Tay RF đang yếu pin",
+    "Thanh toán thông tin"
+   ],
+   "automation": {
+    "timer": [
+     "Khoá cửa / Mở khoá cửa / Mở cửa",
+     "Mở cửa theo phần trăm"
+    ],
+    "manual": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "auto_condition": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Cửa bị cậy / Cửa bị kẹt"
+    ],
+    "auto_action": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Dừng khi cửa đang đóng / Mở khi cửa đang đóng"
+    ],
+    "scheduled": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "sdoor_ble",
+   "const": "ROOT_TYPE_DOOR_BLE",
+   "name": "Door BLE",
+   "aliases": [
+    "Door BLE"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [
+    "Bluetooth LE"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    },
+    "not_supported": "Đây là mã định danh module/firmware BLE phụ (dùng để cập nhật OTA chip BLE cho thiết bị chính), không phải thiết bị độc lập nên không có hẹn giờ hay ngữ cảnh riêng."
+   },
+   "connectivity": "ble"
+  },
+  {
+   "root_type": "sdoorbox",
+   "const": "ROOT_TYPE_DOOR_BOX",
+   "name": "Hộp nhận cửa cuốn",
+   "aliases": [
+    "Door BOX",
+    "Door Box"
+   ],
+   "groups": [
+    "isTypeDoor"
+   ],
+   "group_names": [
+    "Cửa cuốn / cửa cổng"
+   ],
+   "protocols": [
+    "LAN / TCP",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "Camera không tồn tại trong tài khoản",
+    "Chỉnh sửa hẹn giờ",
+    "Cài đặt độ cao của cửa cuốn.",
+    "Cửa khóa. Bấm mở khóa để mở cửa ngay",
+    "Danh sách gợi ý xem",
+    "HƯỚNG DẪN ĐIỀU KHIỂN THIẾT BỊ",
+    "Tay RF đang yếu pin",
+    "Thanh toán thông tin"
+   ],
+   "automation": {
+    "timer": [
+     "Khoá cửa / Mở khoá cửa / Mở cửa",
+     "Mở cửa theo phần trăm"
+    ],
+    "manual": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "auto_condition": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Cửa bị cậy / Cửa bị kẹt"
+    ],
+    "auto_action": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá / Dừng khi cửa đang đóng / Mở khi cửa đang đóng"
+    ],
+    "scheduled": [
+     "Mở cửa / Đóng cửa / Dừng cửa / Khoá cửa / Mở khoá"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "sfhubrf",
+   "const": "ROOT_TYPE_SFRF_HUB",
+   "name": "Sfrf HUB",
+   "aliases": [
+    "Sfrf HUB"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [
+    "RF 433MHz"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    },
+    "not_supported": "Bộ trung tâm / Hub chỉ làm nhiệm vụ kết nối thiết bị con và lưu trữ ngữ cảnh cục bộ cho thiết bị con; bản thân Hub không có hành động hẹn giờ hay điều kiện/hành động ngữ cảnh trực tiếp."
+   },
+   "connectivity": "rf"
+  },
+  {
+   "root_type": "sfhubrfmcu",
+   "const": "ROOT_TYPE_SFRF_HUB_MCU",
+   "name": "Sfrf HUB MCU",
+   "aliases": [
+    "Sfrf HUB MCU"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [
+    "RF 433MHz"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    },
+    "not_supported": "Bộ trung tâm / Hub chỉ làm nhiệm vụ kết nối thiết bị con và lưu trữ ngữ cảnh cục bộ cho thiết bị con; bản thân Hub không có hành động hẹn giờ hay điều kiện/hành động ngữ cảnh trực tiếp."
+   },
+   "connectivity": "rf"
+  },
+  {
+   "root_type": "sfhubrfpro",
+   "const": "ROOT_TYPE_SFRF_HUB_PRO",
+   "name": "Sfrf HUB PRO",
+   "aliases": [
+    "Sfrf HUB PRO"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [
+    "RF 433MHz"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    },
+    "not_supported": "Bộ trung tâm / Hub chỉ làm nhiệm vụ kết nối thiết bị con và lưu trữ ngữ cảnh cục bộ cho thiết bị con; bản thân Hub không có hành động hẹn giờ hay điều kiện/hành động ngữ cảnh trực tiếp."
+   },
+   "connectivity": "rf"
+  },
+  {
+   "root_type": "sk02wifi",
+   "const": "ROOT_TYPE_SK_02",
+   "name": "Ổ cắm SK02",
+   "aliases": [
+    "SK 02",
+    "SK02"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "skemeter",
+   "const": "ROOT_TYPE_SK_EMETER",
+   "name": "Hunonic SACO",
+   "aliases": [
+    "SK Emeter"
+   ],
+   "groups": [
+    "isTypeElectricMeter",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Đo điện năng"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)"
+   ],
+   "features": [
+    "BẢO VỆ AN TOÀN",
+    "Chi phí ước tính",
+    "Cài đặt ngưỡng điện áp",
+    "Công suất",
+    "Dòng điện",
+    "Giá điện theo mức riêng",
+    "Nhiệt độ",
+    "Phiên này",
+    "Quá tải, quá áp, quá nhiệt, được bảo vệ 24/7.",
+    "TRẠNG THÁI SẠC",
+    "Thời gian sạc",
+    "Trạng thái"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt",
+     "Dưới ngưỡng công suất (1W - 20000W)",
+     "Quá công suất (100W - 20000W)",
+     "Quá dòng (1A - 80A)",
+     "Quá nhiệt độ (1°C - 60°C)",
+     "Quá áp (110V - 260V)",
+     "Thấp áp (80V - 200V)"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "slock",
+   "const": "ROOT_TYPE_SMART_LOOK",
+   "name": "Khoá thông minh",
+   "aliases": [
+    "Smart Look"
+   ],
+   "groups": [
+    "isTypeSlock"
+   ],
+   "group_names": [
+    "Khóa thông minh"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)",
+    "MQTT / HTTP"
+   ],
+   "features": [
+    "Camera không tồn tại trong tài khoản",
+    "Ngày cập nhật"
+   ],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Sự kiện mở khoá / trạng thái khoá (khi có bộ trung tâm)"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "slock_ble",
+   "const": "ROOT_TYPE_SMART_LOOK_BLE",
+   "name": "Smart Look BLE",
+   "aliases": [
+    "Smart Look BLE"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [
+    "Bluetooth LE"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    },
+    "not_supported": "Đây là mã định danh module/firmware BLE phụ (dùng để cập nhật OTA chip BLE cho thiết bị chính), không phải thiết bị độc lập nên không có hẹn giờ hay ngữ cảnh riêng."
+   },
+   "connectivity": "ble"
+  },
+  {
+   "root_type": "sswitch",
+   "const": "ROOT_TYPE_SOCKET_SWITCH",
+   "name": "Ổ cắm SK01",
+   "aliases": [
+    "Socket Switch"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "sswitch2v",
+   "const": "ROOT_TYPE_SOCKET_SWITCH_V2",
+   "name": "Ổ cắm SK01 V2",
+   "aliases": [
+    "Socket Switch V2"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "stair_sensor",
+   "const": "ROOT_TYPE_STAIR_SENSOR",
+   "name": "Cảm biến cầu thang",
+   "aliases": [
+    "ST02",
+    "Stair Sensor",
+    "Stair Switch Motion Sensor Link",
+    "cảm biến cầu thang",
+    "st02",
+    "stair sensor"
+   ],
+   "groups": [
+    "isDeviceLan"
+   ],
+   "group_names": [
+    "Thiết bị LAN (gateway)"
+   ],
+   "protocols": [
+    "LAN / TCP qua gateway"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Chuyển động / Không chuyển động"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu thiết bị hoặc Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "lan"
+  },
+  {
+   "root_type": "stairled",
+   "const": "ROOT_TYPE_STAIR_LED",
+   "name": "Stair LED",
+   "aliases": [
+    "Stair LED"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [],
+   "features": [],
+   "automation": {
+    "timer": [
+     "Bật / Tắt"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "stairled2l",
+   "const": "ROOT_TYPE_STAIR_LED_2_LINES",
+   "name": "Led cầu thang",
+   "aliases": [
+    "Stair LED 2 Lines"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)"
+   ],
+   "features": [
+    "Chia sẻ thiết bị",
+    "Chọn chế độ"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt"
+    ],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [
+      "Lưu thiết bị"
+     ],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "swble_v2",
+   "const": "ROOT_TYPE_GACH_WSWITCH_v2",
+   "name": "Gach Wswitch V2",
+   "aliases": [
+    "Gach Wswitch V2"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    },
+    "not_supported": "Đây là mã định danh module/firmware BLE phụ (dùng để cập nhật OTA chip BLE cho thiết bị chính), không phải thiết bị độc lập nên không có hẹn giờ hay ngữ cảnh riêng."
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "swcurtain",
+   "const": "ROOT_TYPE_CURTAIN_CONTROLLER",
+   "name": "Bộ điều khiển rèm",
+   "aliases": [
+    "Curtain Controller"
+   ],
+   "groups": [
+    "isTypeBlind"
+   ],
+   "group_names": [
+    "Rèm / điều khiển rèm"
+   ],
+   "protocols": [
+    "MQTT (Wi-Fi)"
+   ],
+   "features": [
+    "Cài đặt phần trăm rèm"
+   ],
+   "automation": {
+    "timer": [
+     "Điều chỉnh phần trăm mở rèm (0% – 100%)"
+    ],
+    "manual": [
+     "Rèm mở / Rèm đóng / Dừng"
+    ],
+    "auto_condition": [
+     "Rèm mở / Rèm đóng / Dừng"
+    ],
+    "auto_action": [
+     "Rèm mở / Rèm đóng / Dừng"
+    ],
+    "scheduled": [
+     "Rèm mở / Rèm đóng / Dừng"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "swinput",
+   "const": "ROOT_TYPE_SWINPUT",
+   "name": "Module Input",
+   "aliases": [
+    "Swinput"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "swinputv2",
+   "const": "ROOT_TYPE_SWINPUT_V2",
+   "name": "Module Input V2",
+   "aliases": [
+    "SW Input V2",
+    "Swinput V2"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "swled",
+   "const": "ROOT_TYPE_SW_LED",
+   "name": "Đui Đèn",
+   "aliases": [
+    "SW LED"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "swledv2",
+   "const": "ROOT_TYPE_SW_LED_V2",
+   "name": "Đui Đèn V2",
+   "aliases": [
+    "SW LED V2",
+    "Switch LED V2"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "swmini",
+   "const": "ROOT_TYPE_SW_MINI",
+   "name": "Công tắc Mini",
+   "aliases": [
+    "SW Mini"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "swminiv2",
+   "const": "ROOT_TYPE_SW_MINI_V2",
+   "name": "Công tắc Mini V2",
+   "aliases": [
+    "SW Mini V2",
+    "Switch Mini V2"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "swshock",
+   "const": "ROOT_TYPE_SWSHOCK",
+   "name": "Chống giật",
+   "aliases": [
+    "Swshock"
+   ],
+   "groups": [
+    "isTypeShock",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Chống giật / chống rò",
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "swshock_hun",
+   "const": "ROOT_TYPE_SWSHOCK_HUN",
+   "name": "Chống giật",
+   "aliases": [
+    "Swshock HUN"
+   ],
+   "groups": [
+    "isTypeShock",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Chống giật / chống rò",
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "swshockv2",
+   "const": "ROOT_TYPE_SWSHOCK_V2",
+   "name": "Chống giật wifi datic",
+   "aliases": [
+    "Swshock V2"
+   ],
+   "groups": [
+    "isTypeShock",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Chống giật / chống rò",
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "swshohuv2",
+   "const": "ROOT_TYPE_SWSHOCK_V2_HUN",
+   "name": "Chống giật wifi hunonic",
+   "aliases": [
+    "Swshock V2 HUN"
+   ],
+   "groups": [
+    "isTypeShock",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Chống giật / chống rò",
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "swsim",
+   "const": "ROOT_TYPE_SIM_SWITCH",
+   "name": "Công tắc Noma",
+   "aliases": [
+    "SIM Switch"
+   ],
+   "groups": [
+    "isTypeSim",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Công tắc SIM / 4G"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "sim"
+  },
+  {
+   "root_type": "swsimv2",
+   "const": "ROOT_TYPE_SIM_SWITCH_V2",
+   "name": "Công tắc Noma V2",
+   "aliases": [
+    "SIM Switch V2"
+   ],
+   "groups": [
+    "isTypeSim",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Công tắc SIM / 4G"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "sim"
+  },
+  {
+   "root_type": "swsimv3",
+   "const": "ROOT_TYPE_SIM_SWITCH_V3",
+   "name": "Công tắc Noma V3",
+   "aliases": [
+    "SIM Switch V3"
+   ],
+   "groups": [
+    "isTypeSim",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt",
+    "Công tắc SIM / 4G"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "sim"
+  },
+  {
+   "root_type": "swstair",
+   "const": "ROOT_TYPE_STAIR_SWITCH",
+   "name": "Công tắc cầu thang",
+   "aliases": [
+    "Stair Switch",
+    "Swstair"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [
+     "Bật / Tắt"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "swstair_ble",
+   "const": "ROOT_TYPE_STAIR_SWITCH_BLE",
+   "name": "Stair Switch BLE",
+   "aliases": [
+    "Stair Switch BLE"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [
+    "Bluetooth LE"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    },
+    "not_supported": "Đây là mã định danh module/firmware BLE phụ (dùng để cập nhật OTA chip BLE cho thiết bị chính), không phải thiết bị độc lập nên không có hẹn giờ hay ngữ cảnh riêng."
+   },
+   "connectivity": "ble"
+  },
+  {
+   "root_type": "swstair_ble_lk",
+   "const": "ROOT_TYPE_STAIR_SWITCH_BLE_LINK",
+   "name": "Stair Switch BLE Link",
+   "aliases": [
+    "Stair Switch BLE Link"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [
+    "Bluetooth LE"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    },
+    "not_supported": "Đây là mã định danh module/firmware BLE phụ (dùng để cập nhật OTA chip BLE cho thiết bị chính), không phải thiết bị độc lập nên không có hẹn giờ hay ngữ cảnh riêng."
+   },
+   "connectivity": "ble"
+  },
+  {
+   "root_type": "tadohub",
+   "const": "ROOT_TYPE_TADO_HUB",
+   "name": "Smartlock gateway",
+   "aliases": [
+    "Tado HUB"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [
+    "Bluetooth / Cloud API"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [],
+     "contextTimer": []
+    },
+    "not_supported": "Bộ trung tâm / Hub chỉ làm nhiệm vụ kết nối thiết bị con và lưu trữ ngữ cảnh cục bộ cho thiết bị con; bản thân Hub không có hành động hẹn giờ hay điều kiện/hành động ngữ cảnh trực tiếp."
+   },
+   "connectivity": "ble"
+  },
+  {
+   "root_type": "tadolock",
+   "const": "ROOT_TYPE_SMART_TADOLOCK",
+   "name": "Smart Tadolock",
+   "aliases": [
+    "Smart Tadolock"
+   ],
+   "groups": [
+    "isTypeSlock"
+   ],
+   "group_names": [
+    "Khóa thông minh"
+   ],
+   "protocols": [
+    "Bluetooth / Cloud API"
+   ],
+   "features": [
+    "Camera không tồn tại trong tài khoản",
+    "Chia sẻ thiết bị",
+    "Chạm để mở khoá, nhấn lâu để khoá",
+    "Chế độ tiết kiệm pin khóa Tado",
+    "Lịch sử công tắc",
+    "Remote điều khiển tado khóa",
+    "Xoá liên kết"
+   ],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Sự kiện mở khoá / trạng thái khoá (khi có bộ trung tâm)"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "ble"
+  },
+  {
+   "root_type": "thief",
+   "const": "ROOT_TYPE_THIEF",
+   "name": "Thiết bị chống trộm",
+   "aliases": [
+    "Thief",
+    "báo trộm",
+    "cảm biến chống trộm"
+   ],
+   "groups": [
+    "isTypeRada",
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Các thiết bị Rada",
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [],
+   "automation": {
+    "timer": [
+     "Bật / Tắt (kênh công tắc hoặc kịch bản cảm biến)"
+    ],
+    "manual": [
+     "Bật / Tắt (nếu có kênh công tắc)"
+    ],
+    "auto_condition": [
+     "Phát hiện người / Không phát hiện người · Sáng / Tối"
+    ],
+    "auto_action": [
+     "Bật / Tắt (nếu có kênh công tắc)"
+    ],
+    "scheduled": [
+     "Bật / Tắt (nếu có kênh công tắc)"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "thswifi",
+   "const": "ROOT_TYPE_THS_WIFI",
+   "name": "Cảm biến nhiệt độ - độ ẩm Wifi",
+   "aliases": [
+    "THS Wifi"
+   ],
+   "groups": [],
+   "group_names": [],
+   "protocols": [],
+   "features": [
+    "Nhiệt độ (%{temp}°C)"
+   ],
+   "automation": {
+    "timer": [],
+    "manual": [],
+    "auto_condition": [
+     "Ngưỡng nhiệt độ / độ ẩm"
+    ],
+    "auto_action": [],
+    "scheduled": [],
+    "storage": {
+     "timer": [],
+     "contextManual": [],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": []
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "wsdatic",
+   "const": "ROOT_TYPE_WALL_SWITCH_DATIC",
+   "name": "Công tắc cảm ứng Datic wifi",
+   "aliases": [
+    "Wall Switch Datic"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "wsdatic3v",
+   "const": "ROOT_TYPE_WALL_SWITCH_DATIC_3V",
+   "name": "Công tắc cảm ứng wifi datic v3",
+   "aliases": [
+    "Wall Switch Datic 3V"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "wsgate",
+   "const": "ROOT_TYPE_WS_GATE",
+   "name": "Cổng cảm ứng",
+   "aliases": [
+    "WS Gate"
+   ],
+   "groups": [
+    "isTypeGate"
+   ],
+   "group_names": [
+    "Cổng / barrier"
+   ],
+   "protocols": [],
+   "features": [
+    "Camera không tồn tại trong tài khoản"
+   ],
+   "automation": {
+    "timer": [
+     "Kích hoạt nút điều khiển cổng"
+    ],
+    "manual": [
+     "Chọn nút điều khiển cổng (Nút 1 / Nút 2 / Nút 3)"
+    ],
+    "auto_condition": [
+     "Trạng thái nút điều khiển cổng"
+    ],
+    "auto_action": [
+     "Chọn nút điều khiển cổng (Nút 1 / Nút 2 / Nút 3)"
+    ],
+    "scheduled": [
+     "Chọn nút điều khiển cổng (Nút 1 / Nút 2 / Nút 3)"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "wsm",
+   "const": "ROOT_TYPE_SWITCH_WSM",
+   "name": "Công tắc cơ wifi",
+   "aliases": [
+    "Switch WSM"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "wswc",
+   "const": "ROOT_TYPE_WALL_SWITCH_WC",
+   "name": "Công tắc Hunonic Datic 3 Nút CSL",
+   "aliases": [
+    "Wall Switch WC"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "wswitch",
+   "const": "ROOT_TYPE_WALL_SWITCH",
+   "name": "Công tắc cảm ứng wifi",
+   "aliases": [
+    "Wall Switch"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "wswitch2v",
+   "const": "ROOT_TYPE_WALL_SWITCH_V2",
+   "name": "Công tắc cảm ứng wifi v2",
+   "aliases": [
+    "Wall Switch V2"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  },
+  {
+   "root_type": "wswitch3v",
+   "const": "ROOT_TYPE_SW_STAIR_SWITCH",
+   "name": "SW Stair Switch",
+   "aliases": [
+    "SW Stair Switch",
+    "Wall Switch V3"
+   ],
+   "groups": [
+    "isTypeSwitch"
+   ],
+   "group_names": [
+    "Công tắc / thiết bị bật tắt"
+   ],
+   "protocols": [
+    "Wi-Fi / MQTT"
+   ],
+   "features": [
+    "Bật/tắt thiết bị"
+   ],
+   "automation": {
+    "timer": [
+     "Bật / Tắt",
+     "Khoá trẻ em / Mở khoá trẻ em"
+    ],
+    "manual": [
+     "Bật / Tắt"
+    ],
+    "auto_condition": [
+     "Bật / Tắt"
+    ],
+    "auto_action": [
+     "Bật / Tắt"
+    ],
+    "scheduled": [
+     "Bật / Tắt"
+    ],
+    "storage": {
+     "timer": [
+      "Lưu Server"
+     ],
+     "contextManual": [
+      "Lưu Server"
+     ],
+     "contextAuto": [
+      "Lưu Server"
+     ],
+     "contextTimer": [
+      "Lưu Server"
+     ]
+    }
+   },
+   "connectivity": "wifi"
+  }
+ ]
+}
