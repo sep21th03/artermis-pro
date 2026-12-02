@@ -619,9 +619,27 @@ def current_account(device):
     raise RuntimeError("Không đọc được tài khoản đang đăng nhập trên Menu.")
 
 
+def scroll_to_top(device, swipes=6):
+    """Cuộn danh sách đang mở về đầu (dừng khi màn hình không đổi)."""
+    width, height = map(int, re.search(r"(\d+)x(\d+)", device.run("shell", "wm", "size").splitlines()[-1]).groups())
+    previous = None
+    for _ in range(swipes):
+        signature = tuple(node.get("text", "") for node in device.nodes())
+        if signature == previous:
+            return
+        previous = signature
+        device.run("shell", "input", "swipe", str(width // 2), str(height // 3), str(width // 2), str(height * 4 // 5), "250")
+
+
+def home_top(device):
+    """Trang chủ, cuộn về đầu (tên nhà ở góc trên)."""
+    select_tab(device, "home-tab")
+    scroll_to_top(device)
+
+
 def current_house(device):
     """Tên nhà đang mở (góc trên trái Trang chủ)."""
-    select_tab(device, "home-tab")
+    home_top(device)
     texts = [n for n in device.nodes() if n.get("text", "").strip()
              and ord(n.get("text").strip()[0]) < 0xE000]
     texts.sort(key=lambda n: tuple(map(int, re.findall(r"\d+", n.get("bounds", "")))[1::-1]))
@@ -730,7 +748,11 @@ def switch_house(device, house):
         menu_node = next(filter(menu, nodes))
         left, top, right, bottom = map(int, re.findall(r"\d+", menu_node["bounds"]))
         device.run("shell", "input", "tap", str((right - left) // 2), str((top + bottom) // 2))
-    device.wait("tên nhà được yêu cầu trên Home", labeled(house))
+    try:
+        device.wait("tên nhà được yêu cầu trên Home", labeled(house), timeout=4)
+    except RuntimeError:
+        scroll_to_top(device)  # Trang chủ có thể đang cuộn dở từ lần trước
+        device.wait("tên nhà được yêu cầu trên Home", labeled(house))
     return house
 
 

@@ -718,6 +718,29 @@ class Runner:
         say(f"Thiết bị hay dùng: {len(cards)} thẻ; khớp {json.dumps(step['where'], ensure_ascii=False)}: {names}.")
         self.observations = getattr(self, "observations", []) + [f"{step['as']}: {names}"]
 
+    def _refresh_online(self) -> None:
+        """Trạng thái online của API có thể trễ (server ghi lần online cuối); thẻ trong
+        "Thiết bị hay dùng" là trạng thái app đang thấy qua MQTT. Thẻ nào có thì lấy theo thẻ."""
+        self._online_from_ui = True
+        if not self.inventory:
+            return
+        found: dict = {}
+        try:
+            self.flows.select_tab(self.device, "home-tab")
+            _scroll_collect(self.flows, self.device, found, "", 8)
+        except (RuntimeError, IndexError, AttributeError) as error:
+            say(f"⚠ Không đọc được thẻ Trang chủ để cập nhật online ({error}); dùng trạng thái API.")
+            return
+        live = {_fold(card["name"]): card["online"] for card in found.values() if card["name"]}
+        changed = []
+        for card in self.inventory:
+            state = live.get(_fold(card["name"]))
+            if state is not None and state != card["online"]:
+                card["online"] = state
+                changed.append(f"{card['name']} → {'online' if state else 'mất kết nối'}")
+        if changed:
+            say("Cập nhật online theo thẻ Trang chủ: " + ", ".join(changed))
+
     def op_pick_device(self, step):
         if self.inventory is None:
             self.inventory = self._api_inventory()
@@ -729,6 +752,8 @@ class Runner:
                 say(f"Kho thiết bị (quét thẻ): {len(self.inventory)} thẻ ({with_meta} có loại thiết bị).")
         exclude = {self.vars[v.lstrip("$")]["id"] for v in step.get("not") or [] if v.lstrip("$") in self.vars}
         prefer_online = step.get("prefer_online", step["as"] in getattr(self, "needs_online", set()))
+        if prefer_online and not getattr(self, "_online_from_ui", False):
+            self._refresh_online()
         card, reason = pick(self.inventory, self.catalog, step["where"], exclude,
                             prefer_online, bool(step.get("all")))
         self.vars[step["as"]] = card

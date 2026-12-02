@@ -73,17 +73,38 @@ def compact(devices: list[dict]) -> list[dict]:
             continue
         groups = set(device.get("groupIds") or [])
         protocols = sorted({p.get("type", "") for p in device.get("protocols") or []} - {""})
+        # Nhiều hằng ROOT_TYPE_* có thể cùng một root_type (vd `wswitch3v` = "Công tắc cảm ứng
+        # wifi v3" và "SW Stair Switch"): gộp hết, tên chính lấy từ bản ghi đầy đủ nhất (có nhóm +
+        # giao thức), mọi tên còn lại thành alias để tra theo từ chỉ loại.
+        richness = len(groups) + len(protocols)
         entry = merged.setdefault(root, {
             "root_type": root, "const": device.get("id", ""), "name": device.get("name", ""),
-            "aliases": [], "groups": [], "group_names": [], "protocols": [],
+            "aliases": [], "groups": [], "group_names": [], "protocols": [], "features": [],
+            "automation": None, "_richness": -1,
         })
-        entry["aliases"] = sorted(set(entry["aliases"]) | set(device.get("aliases") or []) - {root})
+        names = {device.get("name", "")} | set(device.get("aliases") or [])
+        if richness > entry["_richness"]:
+            names.add(entry["name"])
+            entry.update(name=device.get("name", ""), const=device.get("id", ""), _richness=richness)
+        entry["aliases"] = sorted((set(entry["aliases"]) | names) - {root, entry["name"], ""})
         entry["groups"] = sorted(set(entry["groups"]) | groups)
         entry["group_names"] = sorted(set(entry["group_names"]) | set(device.get("groupNames") or []))
         entry["protocols"] = sorted(set(entry["protocols"]) | set(protocols))
-        entry["features"] = sorted({f.get("name", "") for f in (device.get("features") or [])} - {""})[:20]
-        entry["automation"] = roles(device.get("automation") or {})
+        entry["features"] = sorted(set(entry["features"])
+                                   | {f.get("name", "") for f in (device.get("features") or [])} - {""})[:20]
+        current = roles(device.get("automation") or {})
+        if entry["automation"] is None:
+            entry["automation"] = current
+        else:
+            for key, value in current.items():
+                if isinstance(value, list):
+                    entry["automation"][key] = sorted(set(entry["automation"].get(key) or []) | set(value))
+                elif key == "storage":
+                    for scope, options in value.items():
+                        merged_options = set(entry["automation"]["storage"].get(scope) or []) | set(options)
+                        entry["automation"]["storage"][scope] = sorted(merged_options)
     for entry in merged.values():
+        entry.pop("_richness", None)
         entry["connectivity"] = connectivity(set(entry["groups"]), entry["protocols"])
     return sorted(merged.values(), key=lambda item: item["root_type"])
 
