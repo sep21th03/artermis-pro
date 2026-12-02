@@ -633,13 +633,42 @@ def current_house(device):
 def login_account(device, account, house=""):
     """Đảm bảo app đang đăng nhập đúng ``account`` (chọn từ danh sách tài khoản đã lưu)."""
     device.run("shell", "am", "start", "-n", f"{PACKAGE}/.MainActivity")
-    login = identified("auth-saved-accounts")
     menu = identified("home-menu-tab")
 
+    def login(node):
+        """Nút mở danh sách tài khoản đã lưu: testID, hoặc nút icon cùng hàng với ô số điện thoại
+        (APK không testID: icon mũi tên này cũng có ở nút chọn ngôn ngữ nên phải theo vị trí)."""
+        if identified("auth-saved-accounts")(node):
+            return True
+        icon = node.get("content-desc", "").strip()
+        # Chỉ icon font (vùng Private Use); cờ 🇻🇳 cạnh ô số điện thoại là emoji, không phải nút này.
+        if node.get("clickable") != "true" or not icon or not all(
+                0xE000 <= ord(c) <= 0xF8FF or ord(c) >= 0xF0000 for c in icon):
+            return False
+        top, bottom = map(int, re.findall(r"\d+", node["bounds"])[1::2])
+        for field in device.nodes():
+            if not field.get("class", "").endswith("EditText") or field.get("password") == "true" \
+                    or "•" in field.get("text", ""):
+                continue
+            f_top, f_bottom = map(int, re.findall(r"\d+", field["bounds"])[1::2])
+            if f_top <= (top + bottom) / 2 <= f_bottom:
+                return True
+        return False
+
     def confirm_logout(node):
-        return identified("auth-logout-dialog-confirm")(node) or (
-            node.get("content-desc", "").strip() == "Đăng xuất" and not identified("menu-logout")(node)
-        )
+        """Nút "Đăng xuất" của hộp thoại xác nhận (không phải mục Đăng xuất của Menu).
+
+        Nhận theo chính hộp thoại: đang có câu hỏi "…muốn đăng xuất…" và nút nằm dưới câu đó.
+        Không dựa vào testID: trên APK không có testID, nút hộp thoại từng bị gắn nhầm id ảo
+        ``menu-logout`` vì cùng chữ."""
+        if identified("auth-logout-dialog-confirm")(node):
+            return True
+        if " ".join(node.get("content-desc", "").split()) != "Đăng xuất" or node.get("clickable") != "true":
+            return False
+        prompt = next((n for n in device.nodes() if "muốn đăng xuất" in n.get("text", "")), None)
+        if prompt is None:
+            return False
+        return int(re.findall(r"\d+", node["bounds"])[1]) >= int(re.findall(r"\d+", prompt["bounds"])[3])
 
     def confirm_mesh():
         _confirm_house_dialog(device, house)

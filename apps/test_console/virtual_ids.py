@@ -203,6 +203,16 @@ class Annotator:
                         targets.append(target)
                 if targets:
                     break  # chữ/icon đầu tiên khớp là mô tả chính xác nhất
+            if len(targets) > 1:
+                # Khung bấm được bao trùm một ứng viên khác (vd cả màn hình đăng nhập là một nút
+                # để ẩn bàn phím) không phải là nút cần tìm.
+                boxes = [tuple(map(int, re.findall(r"\d+", t.get("bounds", "")))) for t in targets]
+
+                def contains(a, b):
+                    return a != b and a[0] <= b[0] and a[1] <= b[1] and a[2] >= b[2] and a[3] >= b[3]
+
+                targets = [t for t, box in zip(targets, boxes)
+                           if not any(contains(box, other) for other in boxes if len(other) == 4)]
             if len(targets) == 1:
                 _add(targets[0], test_id, self.package)
                 return True

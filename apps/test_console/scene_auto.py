@@ -188,15 +188,58 @@ class SceneAuto:
             self.device.run("shell", "input", "swipe", x, str(height // 3), x, str(height * 3 // 4), "300")
         return list(seen.values())
 
-    def set_item_state(self, name: str, state: str) -> None:
-        """Chạm dòng ``name`` tới khi nhãn trạng thái đúng ``state``."""
+    def set_item_state(self, name: str, state: str, outputs=None) -> str:
+        """Chạm dòng ``name`` tới khi nhãn trạng thái đúng ``state``. Trả nhãn hiển thị trên màn sửa.
+
+        Thiết bị nhiều đầu ra (vd Bộ đa năng) mở màn con "Đầu ra 1..N", mỗi đầu ra chạm đổi
+        Không chọn → Bật → Tắt, rồi "Lưu lại"; dòng trên màn sửa hiện "Đã chọn N đầu ra".
+        ``outputs``: danh sách số thứ tự đầu ra, "all", hoặc None (= đầu ra 1).
+        """
         for _ in range(4):
             item = self._find_item(name)
-            if item.state == state:
-                return
+            if item.state == state and outputs is None:
+                return state
             self.device.tap(item.node)
-            time.sleep(0.4)
+            time.sleep(0.5)
+            if self._outputs_screen():
+                return self._set_outputs(name, state, outputs)
         raise SceneError(f"Không đặt được {name} = {state} trên màn chọn thiết bị.")
+
+    def _outputs_screen(self) -> bool:
+        return any(_clean(n.get("text", "")) == "Đầu ra" for n in self.nodes())
+
+    def _output_rows(self) -> dict[int, tuple[str, dict]]:
+        rows = {}
+        for element in self.device.tree().iter("node"):
+            if element.get("clickable") != "true":
+                continue
+            texts = [_clean(c.get("text", "")) for c in element.iter("node") if _clean(c.get("text", ""))]
+            label = next((t for t in texts if re.fullmatch(r"Đầu ra \d+", t)), "")
+            if label:
+                state = next((t.casefold() for t in texts if t.casefold() in {"bật", "tắt", "không chọn"}), "")
+                rows[int(label.split()[-1])] = (state, dict(element.attrib))
+        return rows
+
+    def _set_outputs(self, name: str, state: str, outputs) -> str:
+        rows = self._output_rows()
+        if not rows:
+            raise SceneError(f"Màn đầu ra của {name} không có đầu ra nào.")
+        wanted = sorted(rows) if outputs == "all" else [int(o) for o in (outputs or [1])]
+        missing = [o for o in wanted if o not in rows]
+        if missing:
+            raise SceneError(f"{name} không có đầu ra {missing} (có {sorted(rows)}).")
+        for number in wanted:
+            for _ in range(4):
+                current, node = self._output_rows()[number]
+                if current == state:
+                    break
+                self.device.tap(node)
+                time.sleep(0.4)
+            else:
+                raise SceneError(f"Không đặt được {name} đầu ra {number} = {state}.")
+        self.tap_text("Lưu lại", "nút Lưu lại của màn đầu ra")
+        self.device.wait("màn chọn thiết bị", lambda n: _clean(n.get("text", "")) == "Xong", timeout=8)
+        return f"đã chọn {len(wanted)} đầu ra"
 
     def _find_item(self, name: str, swipes: int = 8) -> PickerItem:
         size = self.device.run("shell", "wm", "size").splitlines()[-1]
@@ -219,11 +262,14 @@ class SceneAuto:
         if not items:
             raise SceneError(f"Màn '{title}' không có thiết bị nào.")
         chosen = choose(items)
-        for name, state in chosen:
-            self.set_item_state(name, state)
+        shown = []
+        for choice in chosen:
+            name, state = choice[0], choice[1]
+            outputs = choice[2] if len(choice) > 2 else None
+            shown.append((name, self.set_item_state(name, state, outputs)))
         self.tap_text("Xong", "nút Xong")
         self.wait_text("Lưu ngữ cảnh")
-        return chosen
+        return shown
 
     def editor_rows(self, section: str, until: str) -> list[tuple[str, str]]:
         """Các dòng "tên : trạng thái" giữa nhãn ``section`` và nhãn ``until``."""

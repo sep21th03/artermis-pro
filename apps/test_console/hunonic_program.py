@@ -43,6 +43,7 @@ OPS: dict[str, tuple[set[str], set[str]]] = {
     "login": ({"account"}, set()),
     "switch_house": ({"house"}, set()),
     "pick_device": ({"as", "where"}, {"not", "prefer_online", "all"}),
+    "find_devices": ({"as", "where"}, set()),
     "set_power": ({"device", "state"}, set()),
     "expect_state": ({"device", "state"}, set()),
     "open": ({"workflow"}, {"args"}),
@@ -61,7 +62,7 @@ WHERE_KEYS = {"kind", "type", "connectivity", "name", "name_contains", "root_typ
 VERIFYING_OPS = {"expect_state", "verify_timer_fire", "verify_scene_press", "verify_reaction", "create_scene_auto",
                  "delete_scene_auto"}
 #: Phần tử của conditions/actions trong create_scene_auto.
-SCENE_PART_KEYS = {"as", "device", "where", "state", "not"}
+SCENE_PART_KEYS = {"as", "device", "where", "state", "not", "outputs"}
 
 
 class ProgramError(RuntimeError):
@@ -314,7 +315,13 @@ def validation_errors(program: Any) -> list[str]:
             errors.append(f"{where}: op không hỗ trợ {step.get('op') if isinstance(step, dict) else step!r}")
             continue
         required, optional = OPS[step["op"]]
-        extra = set(step) - required - optional - {"op", "note"}
+        extra = set(step) - required - optional - {"op", "note", "if"}
+        condition = step.get("if")
+        if condition is not None:
+            if not isinstance(condition, dict) or len(condition) != 1 or next(iter(condition)) not in {"empty", "exists"}:
+                errors.append(f"{where}: if phải là {{\"empty\": \"$biến\"}} hoặc {{\"exists\": \"$biến\"}}")
+            elif str(next(iter(condition.values()))).lstrip("$") not in declared:
+                errors.append(f"{where}: if dùng biến chưa khai báo")
         if extra:
             errors.append(f"{where}: trường thừa {sorted(extra)}")
         for key in required:
@@ -325,7 +332,7 @@ def validation_errors(program: Any) -> list[str]:
                 errors.append(f"{where}: {key} phải là bật/tắt")
         if "time" in step and not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", str(step["time"])):
             errors.append(f"{where}: time phải là HH:mm")
-        if step["op"] == "pick_device":
+        if step["op"] in {"pick_device", "find_devices"}:
             name, cond = step.get("as", ""), step.get("where") or {}
             if not re.fullmatch(r"[a-z_][a-z0-9_]*", str(name)):
                 errors.append(f"{where}: as phải là tên biến chữ thường")
@@ -360,6 +367,10 @@ def validation_errors(program: Any) -> list[str]:
                     for var in _VAR.findall(str(item.get("device", ""))):
                         if var not in declared:
                             errors.append(f"{label}: biến ${var} dùng trước khi khai báo")
+                    outputs = item.get("outputs")
+                    if outputs is not None and outputs != "all" and not (
+                            isinstance(outputs, list) and outputs and all(isinstance(o, int) and o > 0 for o in outputs)):
+                        errors.append(f"{label}: outputs là danh sách số thứ tự đầu ra (vd [1,2]) hoặc \"all\"")
                     if item.get("as"):
                         declared.add(str(item["as"]).lstrip("$"))
         for key, value in step.items():
@@ -385,10 +396,24 @@ _STATE_WORDS = {"on": "bật", "off": "tắt", "bat": "bật", "tat": "tắt", "
                 "1": "bật", "0": "tắt", "bật": "bật", "tắt": "tắt"}
 
 
+def _flatten(steps: list, inherited: dict | None = None) -> list:
+    """Khối ``{"if": …, "steps": [...]}`` (model hay viết vậy) → các bước phẳng mang ``if``."""
+    flat = []
+    for step in steps:
+        if isinstance(step, dict) and "op" not in step and isinstance(step.get("steps"), list):
+            flat += _flatten(step["steps"], step.get("if") or inherited)
+            continue
+        if isinstance(step, dict) and inherited and "if" not in step:
+            step = dict(step, **{"if": inherited})
+        flat.append(step)
+    return flat
+
+
 def normalize(program: Any) -> Any:
-    """Sửa các lệch vặt của model: on/off → bật/tắt, tên biến thiếu ``$``."""
+    """Sửa các lệch vặt của model: on/off → bật/tắt, tên biến thiếu ``$``, khối if lồng."""
     if not isinstance(program, dict) or not isinstance(program.get("steps"), list):
         return program
+    program["steps"] = _flatten(program["steps"])
     declared: set[str] = set()
     for step in program["steps"]:
         if not isinstance(step, dict):
@@ -411,7 +436,9 @@ def normalize(program: Any) -> Any:
                         if isinstance(item.get("as"), str):
                             item["as"] = item["as"].lstrip("$")
                             declared.add(item["as"])
-        if step.get("op") == "pick_device" and isinstance(step.get("as"), str):
+        if isinstance(step.get("if"), dict):
+            step["if"] = {k: "$" + str(v).lstrip("$") for k, v in step["if"].items()}
+        if step.get("op") in {"pick_device", "find_devices"} and isinstance(step.get("as"), str):
             step["as"] = step["as"].lstrip("$")
             step["not"] = [str(v).lstrip("$") for v in step.get("not") or []] or step.pop("not", None) or []
             if not step["not"]:
@@ -426,6 +453,8 @@ SYSTEM_PROMPT = """Bạn dịch yêu cầu test app nhà thông minh Hunonic (An
 Các op (giá trị "device"/"trigger" là tên thiết bị đúng như tester viết, hoặc "$biến"):
 - login {account}: đăng nhập tài khoản đã lưu trong app.
 - switch_house {house}: chuyển sang nhà.
+- find_devices {as, where}: XEM thiết bị khớp where trong "Thiết bị hay dùng" ở Trang chủ, gán danh sách (có thể rỗng) vào $as. Dùng khi tester hỏi "xem có … không".
+- Mọi bước nhận thêm if: {"empty": "$biến"} (chỉ chạy khi danh sách rỗng) hoặc {"exists": "$biến"}. Dùng cho "nếu không có thì …"/"nếu có thì …".
 - pick_device {as, where, not?, all?}: chọn thiết bị thật trong nhà đang mở và gán vào biến $as. Dùng khi tester mô tả loại thiết bị thay vì tên. all: true khi tester nói "tất cả/hết các" (biến là danh sách; set_power/expect_state/verify_* lặp qua từng thiết bị). where: kind (id nhóm bên dưới), type (từ chỉ loại thiết bị như tên trong danh mục: "ổ cắm", "aptomat", "cảm biến cửa", "rèm", "công tắc cầu thang"), connectivity (wifi|lan|rf|sim|ble|ir; "mesh"/"LAN"/"qua bộ trung tâm" = lan), capability (timer|manual|auto_condition|auto_action|scheduled — vai trò thiết bị phải đảm nhận), name, name_contains, root_type. not: các biến không được trùng.
 - set_power {device, state}: bật/tắt thiết bị qua thẻ.
 - expect_state {device, state}: kiểm tra trạng thái hiện tại.
@@ -434,7 +463,7 @@ Các op (giá trị "device"/"trigger" là tên thiết bị đúng như tester 
 - verify_timer_fire {device, action, storage?}: tự tạo hẹn giờ ở phút tới, chờ, đo thiết bị đổi trạng thái đúng giờ (±10s), rồi xoá hẹn giờ.
 - verify_scene_press {scene, device, state}: chạy ngữ cảnh chạy-khi-ấn có tên scene, đo device chuyển state trong 5s.
 - verify_reaction {trigger, trigger_state, device, state, within_s?}: đổi trigger sang trigger_state, đo device chuyển state trong within_s giây (mặc định 5). Dùng để kiểm ngữ cảnh tự động.
-- create_scene_auto {name?, conditions:[part], actions:[part]}: TẠO ngữ cảnh **Chạy tự động** (ngữ cảnh điều kiện) bằng Test ID, 0 token. part = {state: bật|tắt, device: "<tên tester viết>"|"$biến"} hoặc {state, where: {...như pick_device}, as?: "<tên biến>", not?: [biến]} — thiết bị mô tả theo loại thì dùng where (hệ thống tự chọn trong màn chọn thiết bị của ngữ cảnh, đã lọc đúng vai trò); as để bước sau dùng lại. name: tên ASCII nếu tester nêu, không thì bỏ trống. Không dùng pick_device hay agent cho việc này: thiết bị tester nêu tên thì ghi thẳng device: "<tên>" (kèm as nếu bước sau cần), thiết bị nêu theo loại thì dùng where.
+- create_scene_auto {name?, conditions:[part], actions:[part]}: TẠO ngữ cảnh **Chạy tự động** (ngữ cảnh điều kiện) bằng Test ID, 0 token. part = {state: bật|tắt, device: "<tên tester viết>"|"$biến"} hoặc {state, where: {...như pick_device}, as?: "<tên biến>", not?: [biến]}; thiết bị nhiều đầu ra (bộ đa năng, aptomat nhiều kênh…) thêm outputs: [số đầu ra] hoặc "all" nếu tester nêu, không nêu thì bỏ (= đầu ra 1) — thiết bị mô tả theo loại thì dùng where (hệ thống tự chọn trong màn chọn thiết bị của ngữ cảnh, đã lọc đúng vai trò); as để bước sau dùng lại. name: tên ASCII nếu tester nêu, không thì bỏ trống. Không dùng pick_device hay agent cho việc này: thiết bị tester nêu tên thì ghi thẳng device: "<tên>" (kèm as nếu bước sau cần), thiết bị nêu theo loại thì dùng where.
 - delete_scene_auto {name}: xoá ngữ cảnh chạy tự động theo tên.
 - agent {goal, uses?, workflow?}: mọi thao tác chưa có op riêng (tạo/sửa/xoá ngữ cảnh, cài đặt thiết bị, chia sẻ, phòng...). goal là chỉ dẫn tiếng Việt ngắn, cụ thể, dùng $biến cho thiết bị; uses liệt kê biến dùng trong goal; workflow là id workflow KB khớp nhất (danh sách bên dưới) để agent nhận các bước chuẩn.
 
@@ -442,7 +471,8 @@ Thuật ngữ của app:
 - "ngữ cảnh điều kiện" / "ngữ cảnh tự động" / "auto" / "tự động hoá" = ngữ cảnh **Chạy tự động** (tab Ngữ cảnh → Chạy tự động) → op create_scene_auto.
 - "ngữ cảnh chạy khi ấn" / "kịch bản bấm" = ngữ cảnh **Chạy khi ấn**.
 - "vào ngữ cảnh ... với điều kiện A và hành động B", "làm ngữ cảnh ...", "thêm ngữ cảnh ..." = TẠO ngữ cảnh mới với A, B (không phải tìm ngữ cảnh có sẵn).
-- "mesh" / "LAN" = connectivity lan. "công tắc ..." = thêm where.type "công tắc" để không chọn nhầm thiết bị khác cùng nhóm (bộ đa năng, aptomat).
+- "mesh" / "LAN" = connectivity lan. Tester gọi thiết bị bằng từ chỉ loại ("công tắc", "bộ đa năng", "ổ cắm", "aptomat", "cảm biến cửa"…) thì LUÔN ghi từ đó vào where.type, để không chọn nhầm thiết bị khác cùng nhóm.
+- Rẽ nhánh viết phẳng: mỗi bước của nhánh mang if riêng, không lồng "steps".
 
 Workflow KB:
 {workflows}
@@ -512,10 +542,25 @@ def workflow_guide(workflow_id: str) -> str:
             + (f" Thành công khi: {criteria}." if criteria else ""))
 
 
+EXAMPLE_BRANCH = {
+    "goal": "vào nhà A xem có cảm biến cửa không, nếu không có thì tạo ngữ cảnh tự động khi công tắc wifi tắt "
+            "thì bật bộ đa năng đầu ra 2",
+    "program": {"steps": [
+        {"op": "switch_house", "house": "A"},
+        {"op": "find_devices", "as": "doors", "where": {"type": "cảm biến cửa"}},
+        {"op": "create_scene_auto", "if": {"empty": "$doors"},
+         "conditions": [{"state": "tắt", "where": {"type": "công tắc", "connectivity": "wifi"}}],
+         "actions": [{"state": "bật", "outputs": [2], "where": {"type": "bộ đa năng"}}]},
+    ]},
+}
+
+
 def build_messages(goal: str, catalog: Catalog) -> list[dict]:
     system = SYSTEM_PROMPT.replace("{groups}", catalog.prompt_summary()).replace("{workflows}", workflow_summary())
-    user = ("Ví dụ:\nYêu cầu: " + EXAMPLE["goal"] + "\n" + json.dumps(EXAMPLE["program"], ensure_ascii=False)
-            + "\n\nYêu cầu: " + goal.strip())
+    user = ("Ví dụ:\n" + "\n".join(
+        "Yêu cầu: " + example["goal"] + "\n" + json.dumps(example["program"], ensure_ascii=False)
+        for example in (EXAMPLE, EXAMPLE_BRANCH))
+        + "\n\nYêu cầu: " + goal.strip())
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
 
@@ -592,6 +637,9 @@ class Runner:
         }
         for number, step in enumerate(steps, 1):
             label = f"Bước {number}/{len(steps)} ({step['op']})"
+            if step.get("if") and not self._condition(step["if"]):
+                say(f"⏭ {label}: bỏ qua vì điều kiện {json.dumps(step['if'], ensure_ascii=False)} không đúng.")
+                continue
             say(f"▶ {label}" + (f": {step['note']}" if step.get("note") else ""))
             try:
                 getattr(self, "op_" + step["op"])(step)
@@ -607,6 +655,12 @@ class Runner:
             print(f"PASS: {len(self.verified)} kiểm chứng ĐẠT ({'; '.join(self.verified)}) · {source}.")
         else:
             print(f"CHƯA XÁC MINH: chương trình chạy hết ({source}) nhưng không có bước kiểm chứng tất định.")
+
+    def _condition(self, condition: dict) -> bool:
+        kind, value = next(iter(condition.items()))
+        found = self.vars.get(str(value).lstrip("$"))
+        count = len(found) if isinstance(found, list) else (1 if found else 0)
+        return count == 0 if kind == "empty" else count > 0
 
     # Phiên ---------------------------------------------------------------
     # Các bước dưới đây tự xác minh kết quả trên UI (tài khoản trên Menu, tên nhà trên Home,
@@ -640,6 +694,29 @@ class Runner:
                               "online": device.online is not False, "status": "", "state": "",
                               "room": device.room_name})
         return cards
+
+    def op_find_devices(self, step):
+        """Thiết bị khớp điều kiện trong "Thiết bị hay dùng" ở Trang chủ (không vào tab Phòng).
+
+        Kết quả là danh sách (có thể rỗng) gán vào biến; bước sau dùng ``if`` để rẽ nhánh.
+        """
+        found: dict = {}
+        self.flows.select_tab(self.device, "home-tab")
+        _scroll_collect(self.flows, self.device, found, "", 8)
+        cards = []
+        for card in found.values():
+            if not card["root_type"]:
+                known = self._classify(card["name"])
+                card = dict(card, root_type=known["root_type"], connectivity=card["connectivity"] or known["connectivity"])
+            cards.append(card)
+        try:
+            matched, _ = pick(cards, self.catalog, step["where"], set(), False, True)
+        except ProgramError:
+            matched = []
+        self.vars[step["as"]] = matched
+        names = ", ".join(c["name"] for c in matched) or "không có"
+        say(f"Thiết bị hay dùng: {len(cards)} thẻ; khớp {json.dumps(step['where'], ensure_ascii=False)}: {names}.")
+        self.observations = getattr(self, "observations", []) + [f"{step['as']}: {names}"]
 
     def op_pick_device(self, step):
         if self.inventory is None:
@@ -727,13 +804,16 @@ class Runner:
                 for card in cards:
                     card["id"] = card["id"] or card["name"]
                 wanted_live = part.get("as") in getattr(self, "needs_online", set())
-                card, reason = pick(cards, self.catalog, part["where"], set(), wanted_live)
+                # Màn chọn đã lọc đúng vai trò (điều kiện/hành động) bằng chính code của app: không lọc
+                # lại theo danh mục — danh mục có thể thiếu vai trò (vd Bộ đa năng làm hành động).
+                where = {k: v for k, v in part["where"].items() if k != "capability"}
+                card, reason = pick(cards, self.catalog, where, set(), wanted_live)
                 say(f"Chọn {card['name']} cho {json.dumps(part['where'], ensure_ascii=False)}: {reason} "
                     f"(trong {len(names)} thiết bị app cho chọn)")
             taken.add(card["name"])
             if part.get("as"):
                 self.vars[part["as"]] = card
-            chosen.append((card["name"], part["state"]))
+            chosen.append((card["name"], part["state"], part.get("outputs")))
         return chosen
 
     def op_create_scene_auto(self, step):

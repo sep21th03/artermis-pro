@@ -125,10 +125,10 @@ def test_choose_by_type_uses_api_root_types(runner):
     taken = set()
     chosen = runner._choose(ITEMS, [{"as": "a", "state": "bật",
                                      "where": {"type": "công tắc", "connectivity": "wifi", "capability": "auto_condition"}}], taken)
-    assert chosen == [("Wifi 2", "bật")]  # Wifi 2 online được ưu tiên ngang loại; bộ đa năng bị loại
+    assert chosen == [("Wifi 2", "bật", None)]  # Wifi 2 online được ưu tiên ngang loại; bộ đa năng bị loại
     chosen = runner._choose(ITEMS, [{"as": "b", "state": "tắt", "not": ["a"],
                                      "where": {"connectivity": "lan", "capability": "auto_action"}}], taken)
-    assert chosen == [("lux2_1", "tắt")]  # công tắc LAN thắng "Nhóm mặc định" (Dali, thêm nhóm Driver LED)
+    assert chosen == [("lux2_1", "tắt", None)]  # công tắc LAN thắng "Nhóm mặc định" (Dali, thêm nhóm Driver LED)
     assert runner.vars["b"]["root_type"] == "GACHwswitch"
 
 
@@ -155,3 +155,30 @@ def test_offline_devices_make_the_reaction_check_unverified(runner, capsys):
     runner.vars["b"] = {"name": "lux2_1", "online": True}
     runner.op_verify_reaction({"trigger": "$a", "trigger_state": "bật", "device": "$b", "state": "tắt"})
     assert runner.unverified_agent and "Wifi 1 mất kết nối" in runner.unverified_agent[0]
+
+
+def test_picker_choice_ignores_catalog_capability(runner):
+    # Danh mục ghi Bộ đa năng không làm hành động được, nhưng app vẫn cho chọn: màn chọn là sự thật.
+    chosen = runner._choose(ITEMS, [{"state": "bật", "outputs": [1], "where": {"type": "bộ đa năng",
+                                                                              "capability": "auto_action"}}], set())
+    assert chosen == [("Bộ đa năng CN 11", "bật", [1])]
+
+
+def test_find_devices_and_if_branching(runner, monkeypatch, capsys):
+    monkeypatch.setattr(program, "_scroll_collect", lambda flows, device, found, room, swipes: found.update({
+        "1": {"id": "1", "name": "Wifi 2", "root_type": "", "connectivity": "", "online": True, "status": "", "state": ""}}))
+    monkeypatch.setattr(fixed, "select_tab", lambda device, tab: None)
+    ran = []
+    monkeypatch.setattr(program.Runner, "op_switch_house", lambda self, step: ran.append(step["house"]), raising=False)
+    runner.run({"steps": [
+        {"op": "find_devices", "as": "mesh", "where": {"type": "công tắc", "connectivity": "lan"}},
+        {"op": "switch_house", "house": "A", "if": {"exists": "$mesh"}},
+        {"op": "switch_house", "house": "B", "if": {"empty": "$mesh"}},
+    ]})
+    assert ran == ["B"] and runner.vars["mesh"] == []
+    assert "bỏ qua vì điều kiện" in capsys.readouterr().out
+
+
+def test_if_requires_a_declared_variable():
+    errors = program.validation_errors({"steps": [{"op": "login", "account": "1", "if": {"empty": "$x"}}]})
+    assert any("if dùng biến chưa khai báo" in e for e in errors)

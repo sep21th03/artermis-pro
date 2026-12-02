@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **`task_0212_1435`: chọn hành động "bộ đa năng" báo không có thiết bị khớp.** Danh mục ghi iogateway không
+  làm hành động ngữ cảnh được, nhưng app vẫn cho chọn (`ListRoomSelect`: iogateway có `type` khác `switch`).
+  Trong màn chọn của ngữ cảnh, danh sách của app là sự thật: không lọc lại theo `capability` của danh mục.
+  Thiết bị nhiều đầu ra mở màn con "Đầu ra 1..N" (Không chọn → Bật → Tắt, rồi "Lưu lại"; màn sửa hiện
+  "Đã chọn N đầu ra"): part có `outputs: [số] | "all"`, mặc định đầu ra 1.
+- Cùng task: "xem có thiết bị công tắc nào không, nếu không có thì …" bị biên dịch thành một bước LLM
+  (53s, vào tab Phòng) và bỏ mất điều kiện. Nay có op `find_devices` (đọc **Thiết bị hay dùng** ở Trang chủ,
+  loại thiết bị theo API) và `if: {"empty"|"exists": "$biến"}` cho mọi bước; khối `{"if", "steps"}` model hay
+  viết được trải phẳng. Prompt yêu cầu luôn ghi từ chỉ loại tester dùng ("bộ đa năng", "ổ cắm"…) vào
+  `where.type`.
+- APK không testID: nút "Đăng xuất" của hộp thoại xác nhận (bị gắn nhầm id ảo `menu-logout`) và nút mở
+  danh sách tài khoản đã lưu (icon trùng nút chọn ngôn ngữ; cờ 🇻🇳 cùng hàng là emoji) được nhận theo hộp
+  thoại / theo hàng của ô số điện thoại; testID ảo bỏ khung bấm được bao trùm ứng viên khác (cả màn đăng
+  nhập là một nút để ẩn bàn phím).
+- Đo trên máy, không testID (`ARTEMIS_TESTID_MODE=virtual`), đúng câu lệnh của task: đăng nhập 0972842548 →
+  Dled → Thiết bị hay dùng không có công tắc → đăng nhập 0999 → Mesh 1 → tạo "Test 1" (lux2_1 bật + Wifi 1
+  tắt → Bộ đa năng CN 11 đầu ra 1) → xác minh → xoá: ĐẠT, 184s, 0 lượt LLM ngoài biên dịch.
+
 ### Added
 
 - **Tạo ngữ cảnh Chạy tự động (ngữ cảnh điều kiện) bằng Test ID, 0 token, chạy được trên APK không có
