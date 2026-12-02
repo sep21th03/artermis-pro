@@ -290,11 +290,11 @@
             <label>Chế độ chạy</label>
             <div class="seg" id="profileSeg">
               <button data-profile="flash" class="active">⚡ Flash · nhanh</button>
-              <button data-profile="fixed">Test ID · 0 token</button>
+              <button data-profile="fixed">🧪 Test ID + LLM</button>
               <button data-profile="pro">🧠 Pro · có plan</button>
             </div>
             <div class="hint" style="margin-top:6px">Flash: 3–5s/bước. Pro: chậm hơn, có kiểm tra từng mốc.</div>
-            <div class="hint" id="fixedProfileHint" hidden>Nhập yêu cầu tự nhiên. Knowledge Base tự chọn workflow; bộ Test ID chỉ trích các tham số workflow cần và chạy 0 token LLM. Không cần nhớ cú pháp câu lệnh. <a href="/api/test-id/workflows" target="_blank" rel="noopener">Xem độ phủ Test ID của KB</a>
+            <div class="hint" id="fixedProfileHint" hidden>Viết yêu cầu tự do (vd "đăng nhập 0999, sang nhà Dled, tạo ngữ cảnh tự động khi công tắc wifi bật thì tắt công tắc mesh"). Một lượt LLM dịch thành các bước; bước có bộ thực thi chạy bằng Test ID (0 token, cả APK không có testID), bước còn lại giao cho LLM. Thiết bị nói theo loại được tự chọn trong nhà đang mở. <a href="/api/test-id/workflows" target="_blank" rel="noopener">Xem độ phủ Test ID của KB</a>
               <details class="recipe-panel" id="recipePanel" style="margin-top:8px">
                 <summary>Recipe Test ID (sinh 1 lần bằng LLM → chạy thử → duyệt → 0 token)</summary>
                 <div class="hint" id="recipeCoverage" style="margin:6px 0"></div>

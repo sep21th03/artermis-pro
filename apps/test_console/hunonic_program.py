@@ -205,17 +205,15 @@ def pick(inventory: list[dict], catalog: Catalog, where: dict, exclude: set[str]
 
     candidates = [card for card in inventory if ok(card)]
     online = [card for card in candidates if card["online"]]
-    if prefer_online and candidates and not online:
-        raise ProgramError(
-            f"Có {len(candidates)} thiết bị khớp {json.dumps(where, ensure_ascii=False)} nhưng đều mất kết nối: "
-            + ", ".join(card["name"] for card in candidates) + ". Cấp điện/kết nối lại rồi chạy lại.")
-    pool = online if prefer_online else candidates
+    # Thiết bị mất kết nối vẫn dùng được cho việc tạo/lưu trên server; chỉ bước đo kết quả
+    # thật mới cần online (bước đó tự báo lỗi rõ ràng).
+    pool = online if prefer_online and online else candidates
     if not pool:
         seen = "; ".join(f"{c['name']} ({c['root_type'] or '?'}, {c['connectivity'] or '?'}, "
                          f"{'online' if c['online'] else 'mất kết nối'})" for c in inventory) or "không có thẻ nào"
         raise ProgramError(f"Không có thiết bị khớp {json.dumps(where, ensure_ascii=False)}. Nhà đang có: {seen}.")
     if every:
-        names = ", ".join(c["name"] for c in pool)
+        names = ", ".join(c["name"] + ("" if c["online"] else " (mất kết nối)") for c in pool)
         return pool, f"{len(pool)} thiết bị: {names}" + ("" if len(pool) == len(candidates) else
                                                             f" (bỏ {len(candidates) - len(pool)} thẻ mất kết nối)")
     chosen = pool[0]
@@ -223,7 +221,56 @@ def pick(inventory: list[dict], catalog: Catalog, where: dict, exclude: set[str]
     reason = (f"{chosen['name']} · {entry.get('name') or chosen['root_type'] or 'không rõ loại'} · "
               f"{chosen['connectivity'] or entry.get('connectivity') or '?'} · "
               f"{'online' if chosen['online'] else 'MẤT KẾT NỐI'} · {len(candidates)} ứng viên")
+    if not chosen["online"]:
+        reason += " · không ứng viên nào online: tạo/lưu server vẫn chạy, bước đo kết quả thật sẽ cần online"
     return chosen, reason
+
+
+# ── Nơi lưu hẹn giờ / ngữ cảnh ───────────────────────────────────────────
+_STORAGE_SCOPES = (
+    ("contextAuto", r"tự động|auto"),
+    ("contextManual", r"chạy khi ấn|khi ấn|bấm chạy"),
+    ("contextTimer", r"ngữ cảnh hẹn giờ|ngữ cảnh theo lịch|lịch trình"),
+    ("timer", r"hẹn giờ"),
+)
+
+
+def storage_scope(goal: str) -> str | None:
+    text = goal.casefold()
+    if "ngữ cảnh" not in text and "hẹn giờ" not in text and "kịch bản" not in text:
+        return None
+    for scope, pattern in _STORAGE_SCOPES:
+        if re.search(pattern, text):
+            return scope
+    return "contextManual" if "ngữ cảnh" in text else None
+
+
+def allowed_storage(cards: list[dict], catalog: Catalog, scope: str) -> tuple[set[str], str]:
+    """Nơi lưu (``server``/``device``) mà mọi thiết bị cùng hỗ trợ cho ``scope``, kèm lý do."""
+    allowed = {"server", "device"}
+    reasons = []
+    for card in cards:
+        entry = catalog.entry(card.get("root_type", ""))
+        options = (entry or {}).get("automation", {}).get("storage", {}).get(scope) if entry else None
+        if not options:
+            continue
+        own = set()
+        for option in options:
+            low = option.casefold()
+            if "server" in low:
+                own.add("server")
+            if "thiết bị" in low or "bộ trung tâm" in low:
+                own.add("device")
+        if own:
+            allowed &= own
+            if own != {"server", "device"}:
+                reasons.append(f"{card['name']} chỉ lưu {'/'.join(sorted(own))}")
+    kinds = {card.get("connectivity") or (catalog.entry(card.get("root_type", "")) or {}).get("connectivity")
+             for card in cards} - {None, ""}
+    if len(kinds) > 1:
+        allowed &= {"server"}
+        reasons.append(f"thiết bị khác loại kết nối ({', '.join(sorted(kinds))})")
+    return allowed, "; ".join(reasons)
 
 
 # ── Schema ───────────────────────────────────────────────────────────────
@@ -331,7 +378,8 @@ Nhóm thiết bị (kind):
 Luật:
 1. Giữ nguyên giá trị tester viết (tài khoản, nhà, tên, giờ). Không bịa tên thiết bị: thiết bị mô tả theo loại thì dùng pick_device.
 2. Thiết bị làm điều kiện ngữ cảnh tự động: capability auto_condition; làm hành động: auto_action; trong hẹn giờ: timer.
-3. verify_timer_fire tự tạo và tự xoá hẹn giờ: không thêm create_timer trước nó. Chỉ dùng create_timer khi tester nêu giờ cụ thể.
+3. Không tự thêm nơi lưu vào goal của agent trừ khi tester nói rõ: hệ thống tự tính nơi lưu hợp lệ (vd ngữ cảnh có thiết bị wifi và mesh chỉ lưu được trên server). Thiết bị mất kết nối vẫn tạo/lưu server được.
+3b. verify_timer_fire tự tạo và tự xoá hẹn giờ: không thêm create_timer trước nó. Chỉ dùng create_timer khi tester nêu giờ cụ thể.
 4. Tạo xong cái gì có thể kiểm chứng (ngữ cảnh tự động, chạy khi ấn, hẹn giờ) thì thêm bước verify_* tương ứng, trừ khi tester chỉ yêu cầu tạo.
 5. Chỉ trả về một object JSON {"steps": [...]}, không giải thích."""
 
@@ -575,6 +623,20 @@ class Runner:
     def op_agent(self, step):
         """Giao một bước cho Operator LLM của ARTEMIS; thiết bị đã được thay bằng tên thật."""
         goal = self.text(step["goal"])
+        used = [self.vars[name.lstrip("$")] for name in step.get("uses") or _VAR.findall(step["goal"])
+                if name.lstrip("$") in self.vars]
+        cards = [c for item in used for c in (item if isinstance(item, list) else [item])]
+        scope = storage_scope(goal)
+        explicit = re.search(r"lưu\s+(?:lên\s+|trên\s+|dưới\s+|vào\s+)?(?:server|thiết bị|bộ trung tâm)", goal,
+                             re.IGNORECASE)
+        if scope and cards and not explicit:
+            allowed, why = allowed_storage(cards, self.catalog, scope)
+            if allowed == {"server"}:
+                goal += f" Chọn nơi lưu: Lưu lên server ({why or 'chỉ hỗ trợ server'})."
+            elif allowed == {"device"}:
+                goal += f" Chọn nơi lưu: lưu dưới thiết bị ({why})."
+            elif not allowed:
+                raise ProgramError(f"Các thiết bị không có nơi lưu chung cho {scope}: {why}.")
         launcher = json.loads(os.getenv("ARTEMIS_LAUNCHER_JSON") or "[]")
         if not launcher:
             raise ProgramError("Bước cần LLM nhưng console không truyền ARTEMIS_LAUNCHER_JSON.")

@@ -80,10 +80,20 @@ def test_pick_by_type_word_and_all(catalog):
     assert [c["name"] for c in cards] == ["Wifi B", "Mesh A"] and "bỏ 1 thẻ mất kết nối" in reason
 
 
-def test_pick_all_offline_fails_with_names(catalog):
+def test_offline_devices_are_still_picked_for_server_saves(catalog):
     offline = inv(("2", "Wifi A", "wsdatic3v", "wifi", False))
-    with pytest.raises(program.ProgramError, match="đều mất kết nối: Wifi A"):
-        program.pick(offline, catalog, {"connectivity": "wifi"}, set())
+    card, reason = program.pick(offline, catalog, {"connectivity": "wifi"}, set())
+    assert card["name"] == "Wifi A" and "tạo/lưu server vẫn chạy" in reason
+
+
+def test_mixed_wifi_and_mesh_scene_is_saved_on_server(catalog):
+    wifi = {"name": "Wifi A", "root_type": "wsdatic3v", "connectivity": "wifi"}
+    mesh = {"name": "Mesh A", "root_type": "GACHwsM", "connectivity": "lan"}
+    mesh2 = {"name": "Mesh B", "root_type": "GACHwswitch", "connectivity": "lan"}
+    assert program.allowed_storage([wifi, mesh], catalog, "contextAuto")[0] == {"server"}
+    assert program.allowed_storage([mesh, mesh2], catalog, "contextAuto")[0] == {"server", "device"}
+    assert program.storage_scope("Tạo ngữ cảnh tự động: khi A bật thì tắt B, lưu lại.") == "contextAuto"
+    assert program.storage_scope("Đổi tên thiết bị A") is None
 
 
 def test_pick_by_exact_name_without_meta(catalog):
@@ -100,7 +110,7 @@ EXAMPLE = {"steps": [
     {"op": "switch_house", "house": "dled"},
     {"op": "pick_device", "as": "wifi_sw", "where": {"kind": "isTypeSwitch", "connectivity": "wifi"}},
     {"op": "pick_device", "as": "mesh_sw", "where": {"kind": "isTypeSwitch", "connectivity": "lan"}, "not": ["wifi_sw"]},
-    {"op": "agent", "goal": "Tạo ngữ cảnh tự động: khi $wifi_sw bật thì tắt $mesh_sw", "uses": ["wifi_sw", "mesh_sw"]},
+    {"op": "agent", "goal": "Tạo ngữ cảnh tự động: khi $wifi_sw bật thì tắt $mesh_sw.", "uses": ["wifi_sw", "mesh_sw"]},
     {"op": "verify_reaction", "trigger": "$wifi_sw", "trigger_state": "bật", "device": "$mesh_sw", "state": "tắt"},
 ]}
 
@@ -200,7 +210,8 @@ def test_variables_flow_into_the_llm_step(runner, monkeypatch, capsys):
     steps = [s for s in json.loads(json.dumps(EXAMPLE))["steps"] if s["op"] != "verify_reaction"]
     run.run({"steps": steps})
     goal = seen["cmd"][2]
-    assert goal == 'Tạo ngữ cảnh tự động: khi "Wifi B" bật thì tắt "Mesh A"'
+    assert goal.startswith('Tạo ngữ cảnh tự động: khi "Wifi B" bật thì tắt "Mesh A". Chọn nơi lưu: Lưu lên server')
+    assert "khác loại kết nối" in goal
     assert seen["cmd"][:2] == ["/x/artemis", "run"] and "SERIAL" in seen["cmd"]
     assert "ARTEMIS_FIXED_STEPS_DIR" not in seen["env"]
     assert ("login", "0972842548") in flows.calls and ("house", "dled") in flows.calls
