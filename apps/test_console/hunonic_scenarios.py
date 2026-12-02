@@ -115,6 +115,8 @@ def parse_history(tree, package: str, clock: PhoneClock, name: str = "") -> list
 
 
 _ROOM_COUNT = re.compile(r"^Thiết bị \((\d+)\)$")
+#: Tên thiết bị (casefold) → phòng, do chương trình test điền từ danh sách API của nhà đang mở.
+ROOM_HINTS: dict[str, str] = {}
 
 
 def list_rooms(flows, device) -> list[str]:
@@ -150,11 +152,15 @@ class Scenario:
         flows, device = self.flows, self.device
         match = flows.switch_card(device.tree(), name)
         if not match:
+            # "Thiết bị hay dùng" ở Trang chủ trước (cuộn hết danh sách).
             flows.select_tab(device, "home-tab")
-            match = flows.switch_card(device.tree(), name)
+            match = self._scan_for(name)
         if not match:
-            # Trang chủ chỉ có "Thiết bị hay dùng"; danh sách đầy đủ nằm trong từng phòng.
-            for room in list_rooms(flows, device):
+            # Không có ở Trang chủ: vào thẳng phòng của thiết bị (biết từ API); không biết phòng
+            # thì mới đi lần lượt từng phòng.
+            hint = ROOM_HINTS.get(" ".join(name.split()).casefold())
+            rooms = [hint] if hint else list_rooms(flows, device)
+            for room in rooms:
                 open_room(flows, device, room)
                 match = self._scan_for(name)
                 if match:

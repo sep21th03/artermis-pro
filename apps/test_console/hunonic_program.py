@@ -756,8 +756,12 @@ class Runner:
             house = getattr(self, "house", "") or self.flows.current_house(self.device)
             cloud = oracle.HunonicCloud(oracle.OracleConfig.from_env(account))
             devices = [d for d in cloud.devices() if _fold(d.home_name) == _fold(house)]
+            hints = self._scenario().ROOM_HINTS
+            hints.clear()
             for device in devices:
                 self._cloud.setdefault(_fold(device.name), []).append(device)
+                if device.room_name:
+                    hints[" ".join(device.name.split()).casefold()] = device.room_name
             say(f"Danh sách thiết bị (API) của {account} · nhà {house}: {len(devices)} thiết bị.")
         except Exception as error:  # noqa: BLE001 - thiếu API thì chỉ chọn được theo tên
             say(f"⚠ Không lấy được danh sách thiết bị qua API ({str(error)[:160]}): chỉ chọn được theo tên.")

@@ -167,7 +167,8 @@ class Annotator:
         for test_id, entry in self.static.items():
             if test_id in present:
                 continue
-            keys = [_norm(t) for t in entry.get("texts") or []] + [_norm(g) for g in entry.get("glyphs") or []]
+            # Cùng quy tắc với _place: có chữ thì chỉ xét chữ, không có chữ mới xét icon.
+            keys = [_norm(t) for t in entry.get("texts") or []] or [_norm(g) for g in entry.get("glyphs") or []]
             if keys and all(key in self.generic for key in keys):
                 pending.append((test_id, entry, keys))
                 continue
