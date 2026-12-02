@@ -78,6 +78,18 @@ class Annotator:
         self.package = package
         self.static = locators.get("static") or {}
         self.dynamic = locators.get("dynamic") or {}
+        # Chữ dùng cho nhiều testID, hoặc là nút hành động phổ biến: không tự đủ để định vị.
+        # (đếm trên nút bấm: tiêu đề "Thông báo" và mục Menu "Thông báo" đã phân biệt được nhờ
+        # nút bấm / không bấm.)
+        uses: dict[str, int] = {}
+        for entry in self.static.values():
+            if not entry.get("pressable"):
+                continue
+            for text in {_norm(t) for t in entry.get("texts") or []}:
+                uses[text] = uses.get(text, 0) + 1
+        self.generic = {text for text, n in uses.items() if n > 1} | {
+            _norm(t) for t in ("Huỷ", "Hủy", "Xác nhận", "Lưu lại", "Lưu", "Xong", "Đồng ý", "OK", "Đóng",
+                               "Tiếp tục", "Quay lại", "Bật", "Tắt")}
 
     def apply(self, root) -> int:
         """Gắn testID ảo vào ``root`` (ElementTree). Trả số testID đã gắn."""
@@ -113,10 +125,33 @@ class Annotator:
             return False
 
         count = 0
+        # Chữ chung chung ("Huỷ", "Xác nhận", "Lưu lại") có ở rất nhiều màn: chỉ tin khi màn hình
+        # có một testID khác khai báo cùng file (màn đó đúng là màn của testID này).
+        anchored_files = {self._file(tid) for tid in present if tid in self.static}
+        pending = []
         for test_id, entry in self.static.items():
             if test_id in present:
                 continue
             keys = [_norm(t) for t in entry.get("texts") or []] + [_norm(g) for g in entry.get("glyphs") or []]
+            if keys and all(key in self.generic for key in keys):
+                pending.append((test_id, entry, keys))
+                continue
+            if self._place(test_id, entry, keys, by_text, clickable_ancestor, inside_clickable):
+                anchored_files.add(self._file(test_id))
+                count += 1
+        for test_id, entry, keys in pending:
+            if self._file(test_id) in anchored_files and \
+                    self._place(test_id, entry, keys, by_text, clickable_ancestor, inside_clickable):
+                count += 1
+        count += self._device_cards(elements, parents, present)
+        return count
+
+    def _file(self, test_id: str) -> str:
+        sources = (self.static.get(test_id) or {}).get("sources") or [""]
+        return sources[0].rsplit(":", 1)[0]
+
+    def _place(self, test_id, entry, keys, by_text, clickable_ancestor, inside_clickable) -> bool:
+        if True:
             targets = []
             for key in keys:
                 for element in by_text.get(key, []):
@@ -132,9 +167,8 @@ class Annotator:
                     break  # chữ/icon đầu tiên khớp là mô tả chính xác nhất
             if len(targets) == 1:
                 _add(targets[0], test_id, self.package)
-                count += 1
-        count += self._device_cards(elements, parents, present)
-        return count
+                return True
+        return False
 
     def _device_cards(self, elements, parents, present) -> int:
         """``device-card-<id>`` ảo: ô bấm được có tên + dòng trạng thái thiết bị."""

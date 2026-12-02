@@ -790,7 +790,7 @@ def recipe_store():
         import testid_recipe
     except ImportError:
         from apps.test_console import testid_recipe
-    return testid_recipe
+    return _fresh(testid_recipe)
 
 
 def direct_workflow_id(head: str) -> bool:
@@ -807,12 +807,31 @@ def direct_workflow_id(head: str) -> bool:
     return head in known or bool(recipe_store().verified_recipe(head))
 
 
+_MODULE_MTIMES: dict[str, float] = {}
+
+
+def _fresh(module):
+    """Nạp lại module khi file nguồn đổi: bộ biên dịch/recipe sửa xong dùng được ngay,
+    không phải khởi động lại console (tiến trình Test ID vốn luôn chạy code mới)."""
+    path = getattr(module, "__file__", "") or ""
+    try:
+        mtime = Path(path).stat().st_mtime
+    except OSError:
+        return module
+    seen = _MODULE_MTIMES.setdefault(path, mtime)
+    if mtime != seen:
+        module = importlib.reload(module)
+        _MODULE_MTIMES[path] = mtime
+        print(f"↻ Nạp lại {Path(path).name}")
+    return module
+
+
 def program_module():
     try:
         import hunonic_program
     except ImportError:
         from apps.test_console import hunonic_program
-    return hunonic_program
+    return _fresh(hunonic_program)
 
 
 def compile_test_program(goal: str) -> dict | None:
@@ -1053,6 +1072,12 @@ class Runner:
                 arguments = store.slot_arguments(store.extract_slots(draft, goal))
                 source, recipe_workflow, digest = "recipe-draft", workflow, store.recipe_hash(draft)
             else:
+                try:
+                    import fixed_hunonic as _fixed_module
+
+                    _fresh(_fixed_module)
+                except ImportError:
+                    pass
                 from fixed_hunonic import SCENARIO_WORKFLOWS, resolve_goal
 
                 head = goal.partition(";")[0].strip().casefold()

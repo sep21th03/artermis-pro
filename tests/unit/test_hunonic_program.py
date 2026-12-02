@@ -165,7 +165,7 @@ class Flows:
     def __init__(self):
         self.calls = []
 
-    def login_account(self, device, account):
+    def login_account(self, device, account, house=""):
         self.calls.append(("login", account))
 
     def switch_house(self, device, house):

@@ -4,6 +4,20 @@
 
 ### Fixed
 
+- **Đăng nhập báo "Không tìm thấy tab Menu sau đăng nhập" (task `task_0212_1059`).** App đang đăng nhập
+  0972842548 nên flow đăng xuất để vào 0999 (đúng), nhưng sau khi bấm Đăng nhập app quay vòng tải hơn
+  12s rồi hiện hộp thoại *Nhà "Mesh 1" ở gần vị trí hiện tại…* che thanh tab. Nay chờ màn chính theo
+  thời gian (`ARTEMIS_LOGIN_TIMEOUT_S`, mặc định 60s), dừng ngay khi app báo lỗi đăng nhập, và trả lời hộp
+  thoại gợi ý chuyển nhà: **Xác nhận** nếu đúng nhà mà câu lệnh yêu cầu, **Huỷ** nếu nhà khác (trước đây
+  bấm Xác nhận với mọi nhà). Chạm mở danh sách tài khoản đã lưu được thử lại tới khi danh sách mở (app bỏ
+  qua chạm lúc đang chuyển cảnh — lộ ra khi đọc cây UI nhanh qua helper). Đo trên máy: 0972842548 → 0999
+  → nhà Mesh 1 trong 71s, ĐẠT.
+- testID ảo không gắn chữ chung chung ("Huỷ", "Xác nhận", "Lưu lại", chữ dùng cho nhiều nút) trừ khi màn
+  hình có testID khác của cùng file: hộp thoại chuyển nhà từng bị gắn nhầm `room-create-cancel` /
+  `alarm-time-apply`.
+- Console nạp lại `hunonic_program`, `testid_recipe`, `fixed_hunonic` khi file đổi: lần chạy
+  `task_0212_1059` vẫn dùng bộ biên dịch cũ (dịch thành "tìm và kiểm tra ngữ cảnh") vì console chưa
+  khởi động lại.
 - **Chương trình test chạy sai và chậm (task `task_0212_1028`, 06:16 chưa xong).** Bốn lỗi:
   1. *Đăng xuất oan, 64s*: Menu đang dừng ở cuối từ lần trước nên không thấy số tài khoản, flow tưởng là
      tài khoản khác và đăng xuất rồi đăng nhập lại. Nay cuộn lên đầu Menu trước khi kết luận: 12s.

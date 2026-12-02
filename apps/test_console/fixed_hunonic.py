@@ -315,6 +315,7 @@ def open_direct_screen(device, tab_id, trigger_id, destination_id):
 #: nếu không mọi vòng "đọc lại 4 lần" kết thúc trước khi màn hình kịp đổi.
 POLL_INTERVAL_S = float(os.getenv("ARTEMIS_UI_POLL_S", "0.8"))
 SETTLE_AFTER_INPUT_S = float(os.getenv("ARTEMIS_UI_SETTLE_S", "0.6"))
+LOGIN_TIMEOUT_S = float(os.getenv("ARTEMIS_LOGIN_TIMEOUT_S", "60"))
 
 
 class Device:
@@ -471,6 +472,21 @@ class Device:
         left, top, right, bottom = map(int, re.findall(r"\d+", node["bounds"]))
         self.run("shell", "input", "tap", str((left + right) // 2), str((top + bottom) // 2))
 
+    def tap_until(self, description, target, expected, tries=3, wait_s=4.0):
+        """Chạm ``target`` tới khi thấy ``expected`` (UI có thể bỏ qua chạm lúc đang chuyển cảnh)."""
+        for attempt in range(tries):
+            node = next(filter(expected, self.nodes()), None)
+            if node:
+                return node
+            button = next(filter(target, self.nodes()), None)
+            if button:
+                self.tap(button)
+            try:
+                return self.wait(description, expected, timeout=wait_s)
+            except RuntimeError:
+                if attempt == tries - 1:
+                    raise RuntimeError(f"Không mở được {description} sau {tries} lần chạm") from None
+
     def hold(self, node):
         left, top, right, bottom = map(int, re.findall(r"\d+", node["bounds"]))
         x, y = str((left + right) // 2), str((top + bottom) // 2)
@@ -522,14 +538,44 @@ def run_flow(device, account, house):
     switch_house(device, house)
 
 
-def _confirm_house_dialog(device, house=""):
-    """Hộp thoại 'Nhà "<tên>" ...' (mesh) sau đăng nhập/chuyển nhà: bấm Xác nhận."""
-    nodes = device.nodes()
-    marker = f'Nhà "{house}"'.casefold() if house else 'nhà "'
-    if any(marker in node.get("text", "").casefold() for node in nodes):
-        button = next(filter(labeled("Xác nhận"), nodes), None)
-        if button:
-            device.tap(button)
+def _confirm_house_dialog(device, house="", nodes=None):
+    """Hộp thoại 'Nhà "<tên>" ...' (gợi ý chuyển nhà theo vị trí / nhà mesh).
+
+    Chỉ bấm Xác nhận khi đó đúng là nhà tester yêu cầu; nhà khác thì bấm Huỷ để app ở lại
+    nhà hiện tại. Trả True nếu đã xử lý một hộp thoại (màn hình sẽ đổi).
+    """
+    nodes = device.nodes() if nodes is None else nodes
+    prompt = next((n.get("text", "") for n in nodes if re.search(r'nhà\s+"[^"]+"', n.get("text", ""), re.IGNORECASE)), "")
+    if not prompt:
+        return False
+    named = re.search(r'nhà\s+"([^"]+)"', prompt, re.IGNORECASE).group(1)
+    wanted = bool(house) and " ".join(named.split()).casefold() == " ".join(house.split()).casefold()
+    button = next(filter(labeled("Xác nhận" if wanted else "Huỷ"), nodes), None) or next(
+        filter(labeled("Hủy"), nodes), None)
+    if button is None:
+        return False
+    device.tap(button)
+    print(f"Hộp thoại gợi ý chuyển sang nhà {named}: {'Xác nhận' if wanted else 'Huỷ'}.", flush=True)
+    return True
+
+
+def _wait_main_screen(device, house="", timeout=None):
+    """Chờ màn chính (có tab Menu), gạt các hộp thoại sau đăng nhập; báo lỗi đăng nhập ngay."""
+    menu = identified("home-menu-tab")
+    timeout = LOGIN_TIMEOUT_S if timeout is None else timeout
+    deadline = time.monotonic() + timeout
+    while True:
+        nodes = device.nodes()
+        if not _confirm_house_dialog(device, house, nodes):
+            match = next(filter(menu, nodes), None)
+            if match:
+                return match
+            error = next((n.get("text", "").strip() for n in nodes if re.search(
+                r"không đúng|không tồn tại|thất bại|lỗi kết nối", n.get("text", ""), re.IGNORECASE)), "")
+            if error:
+                raise RuntimeError(f"Đăng nhập thất bại: app báo '{error}'.")
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f"Sau {timeout:.0f}s app vẫn chưa vào màn chính (không thấy tab Menu).")
 
 
 def _menu_shows_account(device, account, swipes=4):
@@ -580,15 +626,21 @@ def login_account(device, account, house=""):
             entry = device.wait("màn đăng nhập sau đăng xuất", login)
 
     if login(entry):
-        device.tap(entry)
-        device.tap(device.wait("tài khoản đã lưu", labeled(account)))
+        # Màn đăng nhập vừa hiện có thể chưa nhận chạm (đang chuyển cảnh): chạm lại tới khi
+        # danh sách tài khoản đã lưu mở ra.
+        saved = device.tap_until("danh sách tài khoản đã lưu", login, labeled(account))
+        device.tap(saved)
         device.tap(device.wait("nút đăng nhập", identified("auth-login-submit")))
-        for _ in range(3):
-            confirm_mesh()
-            if any(map(menu, device.nodes())):
-                break
-        device.tap(device.wait("tab Menu sau đăng nhập", menu))
-        device.wait("tài khoản vừa đăng nhập", labeled(account))
+        # Đăng nhập gọi server rồi tải nhà + thiết bị (đo được >15s), sau đó có thể hiện hộp
+        # thoại gợi ý chuyển nhà che thanh tab: chờ theo thời gian và gạt hộp thoại.
+        try:
+            menu_node = _wait_main_screen(device, house)
+        except RuntimeError as error:
+            raise RuntimeError(f"Đăng nhập {account}: {error}") from error
+        device.tap(menu_node)
+        _wait_main_screen(device, house, timeout=10)  # hộp thoại có thể bật lên trễ
+        if not _menu_shows_account(device, account):
+            raise RuntimeError(f"Đã đăng nhập nhưng Menu không hiện tài khoản {account}.")
         print("Đã đăng nhập và xác minh tài khoản.")
 
 

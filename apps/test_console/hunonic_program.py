@@ -534,6 +534,8 @@ class Runner:
 
     def run(self, program: dict) -> None:
         steps = program["steps"]
+        # Nhà sẽ chuyển sang: bước đăng nhập dùng để trả lời hộp thoại "Nhà ... ở gần, chuyển?".
+        self.target_house = next((str(s.get("house", "")) for s in steps if s["op"] == "switch_house"), "")
         # Biến được bước đo kết quả thật dùng tới thì phải ưu tiên thiết bị online.
         self.needs_online = {
             var for step in steps if step["op"] in VERIFYING_OPS | {"set_power"}
@@ -563,7 +565,7 @@ class Runner:
     # trạng thái trên thẻ, màn hình đích) nên được tính là kiểm chứng tất định.
     def op_login(self, step):
         account = str(step["account"]).strip()
-        self.flows.login_account(self.device, account)
+        self.flows.login_account(self.device, account, getattr(self, "target_house", ""))
         self.verified.append(f"đang đăng nhập {account}")
         self.inventory = None
 
