@@ -955,6 +955,42 @@ def timer_list_matches(tree, name):
     )
 
 
+def sheet_option(device, label):
+    """Bấm lựa chọn có nhãn đúng `label` trong action sheet đang mở (ActionSheetCustom)."""
+    wanted = label.casefold()
+    deadline = time.monotonic() + 6
+
+    def ids(row):
+        return [row.get("resource-id", "").rsplit("/", 1)[-1], *row.get("artemis-ids", "").split()]
+
+    while True:
+        tree = device.tree()
+        nodes = [row for row in tree.iter("node") if row.get("package") == PACKAGE]
+        rows = [row for row in nodes if any(i.startswith("action-sheet-option-") for i in ids(row))]
+        if not rows:
+            # APK không có testID: lấy các hàng bấm được trong khối sheet chứa tiêu đề
+            # "Chọn hành động" (không lấy công tắc "Chạy hẹn giờ sau khi thiết bị online"
+            # của form phía sau sheet).
+            parent = {child: node for node in tree.iter() for child in node}
+            node = next((row for row in nodes if row.get("text", "").strip().casefold() == "chọn hành động"), None)
+            while node is not None:
+                clickable = [row for row in node.iter("node") if row.get("clickable") == "true"]
+                if len(clickable) >= 2:
+                    rows = clickable
+                    break
+                node = parent.get(node)
+        for row in rows:
+            texts = [child.get("text", "").strip() for child in row.iter("node")]
+            if any(text.casefold() == wanted for text in texts) or row.get("content-desc", "").strip().casefold() == wanted:
+                device.tap(row.attrib)
+                return wanted
+        if rows:
+            options = sorted({child.get("text", "").strip() for row in rows for child in row.iter("node")} - {""})
+            raise RuntimeError(f"Action sheet không có lựa chọn '{label}' (có: {', '.join(options)}).")
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f"Không thấy action sheet để chọn '{label}'.")
+
+
 def run_timer(device, workflow, name, existing_time, new_time, action, storage):
     def element(test_id):
         return device.wait(test_id, identified(test_id))
@@ -1033,8 +1069,13 @@ def run_timer(device, workflow, name, existing_time, new_time, action, storage):
         if action:
             device.tap(device.scroll_to("mục Hành động", identified("alarm-action")))
             action_id = "alarm-action-on" if action == "bật" else "alarm-action-off"
-            element(action_id)
-            expected_action = option(action_id)
+            try:
+                device.wait(action_id, identified(action_id), timeout=3)
+                expected_action = option(action_id)
+            except RuntimeError:
+                # Các action sheet riêng theo loại (cầu thang, liên kết cảm biến, cổng...)
+                # trong RegimesAlarm.js không gắn testID cho lựa chọn: chọn theo nhãn.
+                expected_action = sheet_option(device, action)
         if not expected_time:
             for node in device.nodes():
                 if identified("alarm-time")(node):
