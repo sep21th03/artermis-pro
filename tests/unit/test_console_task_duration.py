@@ -47,7 +47,8 @@ def test_preset_limits_are_values_that_exist_in_the_select():
     """Preset gán thẳng ``$('timeLimit').value``; giá trị không có trong <select> ⇒ ``maxSeconds = NaN``."""
     html = TestClient(console_server.app).get("/").text
 
-    assert "p.profile === 'pro' ? '900' : '480'" in html
+    assert "p.profile === 'flash' ? '480' : '900'" in html
+    assert '<option value="480"' in html and '<option value="900">' in html
 
 
 def test_the_server_ceiling_allows_the_largest_ui_choice(monkeypatch):

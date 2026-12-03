@@ -251,7 +251,7 @@
         </div>
 
         <div class="field">
-          <label>Kịch bản mẫu</label>
+          <label>Bộ prompt thường dùng</label>
           <div class="presets" id="presets"></div>
         </div>
 
@@ -262,7 +262,7 @@
             <button class="btn small" id="btnFreePrompt" type="button">Prompt tự do</button>
           </div>
           <textarea id="goal" maxlength="4000" placeholder="Nhập prompt bất kỳ, ví dụ: Mở ứng dụng đang test, vào tab Thiết bị, kiểm tra danh sách tải đúng và không có lỗi mạng. Không bật/tắt thiết bị."></textarea>
-          <div class="hint" style="margin-top:6px">Có thể sửa prompt của kịch bản mẫu. Nhấn <span class="kbd">⌘/Ctrl + Enter</span> để chạy nhanh.</div>
+          <div class="hint" style="margin-top:6px">Có thể sửa prompt mẫu (chữ trong [ ] là chỗ cần điền). Nhấn <span class="kbd">⌘/Ctrl + Enter</span> để chạy nhanh.</div>
           <div class="hint" style="margin-top:4px">Prompt càng rõ càng ít đi linh tinh: nói rõ <b>làm gì</b>, <b>thành công khi nào</b>, và <b>giới hạn bao nhiêu bước</b>.</div>
           <div class="actions" style="margin-top:8px">
             <button class="btn small primary" id="btnPreparePrompt">⚡ Chuẩn bị prompt</button>
@@ -559,30 +559,37 @@
 <div class="toast" id="toast"></div>
 <script>
 const PRESETS = [
-  {id:'smoke', title:'Smoke khởi động', profile:'flash',
-   desc:'Mở app, chờ tải, phát hiện màn hình trắng / crash / lỗi mạng',
-   goal:'Mở ứng dụng đang test. Không đăng xuất, không đổi cài đặt. Chờ app tải xong, kiểm tra xem có màn hình trắng, dialog crash hoặc thông báo lỗi mạng không. Mô tả màn hình đầu tiên và các tab/nút chính đang thấy.'},
-  {id:'login', title:'Màn hình đăng nhập', profile:'flash',
-   desc:'Kiểm tra form đăng nhập, nút, popup — không nhập tài khoản thật',
-   goal:'Mở ứng dụng. Nếu đang đăng nhập sẵn thì KHÔNG đăng xuất. Nếu ở màn hình đăng nhập, kiểm tra các trường nhập, nút đăng nhập, quên mật khẩu, đăng ký và các popup hiển thị. Không nhập tài khoản thật, không đổi cài đặt.'},
-  {id:'devices', title:'Danh sách thiết bị', profile:'flash',
-   desc:'Vào tab Thiết bị/Nhà, kiểm tra tải phòng và thiết bị',
-   goal:'Mở ứng dụng, vào tab Thiết bị (hoặc Nhà). Kiểm tra danh sách phòng và thiết bị tải xong, không có spinner quay mãi, không có lỗi mạng. Không bật/tắt bất kỳ thiết bị nào. Mô tả số phòng/thiết bị nhìn thấy.'},
-  {id:'toggle', title:'Bật/tắt công tắc', profile:'flash',
-   desc:'Flash, tối đa 8 bước: bật rồi tắt 1 công tắc, xác nhận trạng thái',
-   goal:'Mở ứng dụng, vào một phòng có công tắc hoặc đèn. Bật rồi tắt DUY NHẤT một công tắc và xác nhận trạng thái trên UI đổi theo. Thành công khi đã bật rồi tắt xong và UI hiển thị đúng; nếu không thấy công tắc hoặc thiết bị offline thì báo FAILED và dừng. Tối đa 8 bước. Không thay đổi thiết bị khác, không đổi cài đặt, không đăng xuất.'},
-  {id:'voicebox', title:'Voicebox / học lệnh', profile:'pro',
-   desc:'Kiểm tra cấu hình voicebox, danh sách lệnh và ngữ cảnh',
-   goal:'Mở ứng dụng, vào màn hình cấu hình Voicebox hoặc loa thông minh. Kiểm tra danh sách lệnh và ngữ cảnh tải đúng, không có lỗi. Không lưu thay đổi, không đăng xuất.'},
-  {id:'adddevice', title:'Thêm thiết bị (QR/BLE)', profile:'pro',
-   desc:'Kiểm tra luồng thêm thiết bị và quyền Nearby/Bluetooth',
-   goal:'Mở ứng dụng, vào luồng Thêm thiết bị. Kiểm tra màn hình chọn loại thiết bị và quét QR/BLE, cách app xử lý quyền Nearby devices/Bluetooth. Không hoàn tất ghép nối, không đổi cài đặt.'},
-  {id:'notify', title:'Trung tâm thông báo', profile:'flash',
-   desc:'Mở tab Thông báo, kiểm tra danh sách và trạng thái đã đọc',
-   goal:'Mở ứng dụng, vào tab Thông báo. Kiểm tra danh sách thông báo tải được, trạng thái đã đọc/chưa đọc và không có lỗi. Không xoá thông báo, không đổi cài đặt.'},
-  {id:'relaunch', title:'Tắt app rồi mở lại', profile:'flash',
-   desc:'Force-stop rồi mở lại app, xác nhận app lên màn hình chính',
-   goal:'Tắt HẲN app đang test (force-stop) rồi mở lại. Nếu app đang ở màn hình đăng nhập thì bấm nút Đăng nhập bằng tài khoản đã lưu sẵn trên máy. Thành công khi: app đã được tắt, mở lại và hiển thị màn hình chính (hoặc màn hình sau đăng nhập) — hãy mô tả màn hình đó. Nếu không có nút Đăng nhập thì báo FAILED và nêu rõ đang ở màn hình nào. Tối đa 10 bước. Không đổi cài đặt, không xoá dữ liệu app.'}
+  // Bộ prompt thường dùng (chế độ Test ID + LLM). Chữ trong [ngoặc vuông] là chỗ cần sửa.
+  {id:'login_house', title:'Đăng nhập + chuyển nhà', profile:'fixed',
+   desc:'Đăng nhập tài khoản đã lưu trên máy rồi chuyển nhà (sửa chữ trong [ ])',
+   goal:'đăng nhập tài khoản [số điện thoại] chuyển sang nhà [tên nhà]'},
+  {id:'toggle_wifi', title:'Bật/tắt công tắc wifi', profile:'fixed',
+   desc:'Bật rồi tắt một công tắc wifi đang online, xác nhận trạng thái trên thẻ',
+   goal:'bật rồi tắt một công tắc wifi đang online, xác nhận trạng thái trên thẻ đổi theo'},
+  {id:'toggle_mesh', title:'Bật/tắt công tắc mesh', profile:'fixed',
+   desc:'Bật rồi tắt một công tắc mesh đang online, xác nhận trạng thái trên thẻ',
+   goal:'bật rồi tắt một công tắc mesh đang online, xác nhận trạng thái trên thẻ đổi theo'},
+  {id:'timer_fire_wifi', title:'Hẹn giờ chạy đúng giờ (wifi)', profile:'fixed',
+   desc:'Tạo hẹn giờ bật cho công tắc wifi, đo lệch ±10s bằng MQTT/Lịch sử, xoá sau',
+   goal:'tạo hẹn giờ cho công tắc wifi rồi check xem có chạy hẹn giờ đúng không'},
+  {id:'timer_fire_mesh', title:'Hẹn giờ chạy đúng giờ (mesh)', profile:'fixed',
+   desc:'Tạo hẹn giờ bật cho công tắc mesh, đo lệch ±10s, xoá sau',
+   goal:'tạo hẹn giờ cho công tắc mesh rồi check xem có chạy hẹn giờ đúng không'},
+  {id:'timer_server_off', title:'Tạo hẹn giờ lưu server', profile:'fixed',
+   desc:'Tạo hẹn giờ tắt lưu trên server cho một công tắc, kiểm tra trên danh sách',
+   goal:'tạo hẹn giờ lưu lên server với hành động tắt cho một công tắc bất kỳ'},
+  {id:'scene_press', title:'Ngữ cảnh chạy khi ấn', profile:'fixed',
+   desc:'Tạo ngữ cảnh bật một công tắc wifi, kích hoạt rồi kiểm tra công tắc bật (5s)',
+   goal:'chọn một công tắc wifi đang online, tạo ngữ cảnh chạy khi ấn tên "Ngữ cảnh bật" với hành động bật công tắc đó, lưu lại rồi kích hoạt và kiểm tra công tắc đó có bật không'},
+  {id:'scene_auto', title:'Ngữ cảnh tự động wifi → mesh', profile:'fixed',
+   desc:'Điều kiện công tắc wifi bật → công tắc mesh tắt, kiểm tra phản ứng, xoá sau',
+   goal:'tạo ngữ cảnh điều kiện tên "Test 1" với điều kiện công tắc wifi bật và hành động công tắc mesh tắt, rồi bật công tắc wifi kiểm tra công tắc mesh có tắt không, xong thì xoá ngữ cảnh'},
+  {id:'find_branch', title:'Kiểm tra nhà có loại thiết bị', profile:'fixed',
+   desc:'Xem nhà đang mở có công tắc wifi không, có thì bật rồi tắt một cái',
+   goal:'xem Thiết bị hay dùng của nhà đang mở có công tắc wifi nào không; nếu có thì bật rồi tắt công tắc wifi đầu tiên và xác nhận trạng thái trên thẻ'},
+  {id:'notify', title:'Trung tâm thông báo', profile:'fixed',
+   desc:'Mở màn thông báo, kiểm tra danh sách tải được (chỉ xem)',
+   goal:'mở màn hình thông báo và kiểm tra danh sách thông báo tải được, không xoá gì'}
 ];
 
 const $ = (id) => document.getElementById(id);
@@ -647,11 +654,18 @@ function renderPresets(){
       $('goal').value = p.goal;
       setProfile(p.profile);
       $('testName').value = p.id;
-      const limit = p.profile === 'pro' ? '900' : '480';
+      const limit = p.profile === 'flash' ? '480' : '900';
       $('timeLimit').value = limit;
       state.maxSeconds = Number(limit);
       updateGoalCount();
       persistPrompt();
+      // Có chỗ cần điền [..] thì bôi đen sẵn để gõ đè.
+      const hole = p.goal.search(/\[[^\]]+\]/);
+      if(hole >= 0){
+        const end = p.goal.indexOf(']', hole) + 1;
+        $('goal').focus();
+        $('goal').setSelectionRange(hole, end);
+      }
     };
     box.appendChild(b);
   });
@@ -1555,6 +1569,8 @@ function resetPreviewedPrompt(){
 async function runTask(){
   const goal = $('goal').value.trim();
   if(goal.length < 5){ toast('Nhập mục tiêu ít nhất 5 ký tự.', 'err'); return; }
+  const hole = PRESETS.some(p => p.goal.includes('[')) && goal.match(/\[(số điện thoại|tên nhà|tên thiết bị)\]/);
+  if(hole){ toast('Điền ' + hole[0] + ' trong prompt trước khi chạy.', 'err'); return; }
   if(!state.serial){ toast('Chưa có thiết bị. Cắm USB và bật USB debugging rồi bấm ↻ Thiết bị.', 'err'); return; }
 
   // Kiểm tra kiến thức trước khi chạy: flash sẽ không dùng được workflow nào cả.
