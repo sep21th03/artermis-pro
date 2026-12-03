@@ -109,7 +109,8 @@ def test_the_enhanced_prompt_lands_in_the_editable_box(script):
 
 
 def test_the_approved_prompt_is_what_gets_sent_to_run(script):
-    assert "prompt_override: promptOverride" in script
+    # Flash/Pro gửi prompt đã duyệt; Test ID + LLM biên dịch câu gốc nên không gửi bản tổng hợp.
+    assert "prompt_override: state.profile === 'fixed' ? '' : promptOverride" in script
 
 
 def test_every_prepare_status_has_a_label(script):

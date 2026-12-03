@@ -101,4 +101,5 @@ def test_the_ui_keeps_the_approved_prompt_across_a_page_reload():
 def test_the_run_request_still_carries_the_override():
     html = index_html()
 
-    assert "prompt_override: promptOverride" in html
+    # Flash/Pro gửi prompt đã duyệt; Test ID + LLM biên dịch câu gốc nên không gửi bản tổng hợp.
+    assert "prompt_override: state.profile === 'fixed' ? '' : promptOverride" in html
