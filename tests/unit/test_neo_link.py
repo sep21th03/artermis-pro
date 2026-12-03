@@ -78,3 +78,12 @@ def test_fake_mqtt_is_only_allowed_for_listed_test_houses(monkeypatch):
     device = oracle.CloudDevice("1", "N", "remote", "R", "1", "1", "u/1/x", "u/1/x/ok", home_name="Nhà khách")
     with pytest.raises(oracle.FakeNotAllowed):
         oracle.fake_publish(oracle.OracleConfig.from_env("0999"), device, "u/1/x/ok", {"gateway": 410})
+
+
+@pytest.mark.parametrize(("channel", "addr", "state"), [("1", "57", "bật"), ("2", "57", "tắt"), ("1", "63", None)])
+def test_mesh_state_report_after_a_real_neo_press_is_decoded(channel, addr, state):
+    import hunonic_oracle as oracle
+    report = {"gateway": 50, "u": 0, "device_addr": 57, "act_id": 33, "actions": [1, 0], "wswitch": 0}
+    device = oracle.CloudDevice("1", "lux2", "switch", "R", channel, "2", "t", "t/ok",
+                                root_type="GACHwswitch", device_addr=addr)
+    assert oracle.payload_state(report, device) == state

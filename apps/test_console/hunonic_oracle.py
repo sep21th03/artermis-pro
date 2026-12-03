@@ -371,6 +371,7 @@ def control_state(data: dict, device: CloudDevice) -> tuple[bool, str | None]:
             {"<root>":1,"actions":[mã…]}                 bộ đa năng nhiều đầu ra (hẹn giờ/ngữ cảnh)
             {"<root>":15,"output":[mã…]}                 bộ đa năng báo trạng thái mọi đầu ra
       LAN   {"gateway":50,"device_addr":A,"action":mã}   công tắc mesh
+            {"gateway":50,"device_addr":A,"actions":[trạng thái kênh 1, kênh 2…]}  bộ trung tâm báo trạng thái
             {"gateway":998|1002,"dev":[{"addr":A,"acts":[mã]}]}  mesh đời mới / gộp lệnh
             {"gateway":610|617,"addr":A,"action":1|2}    DALI master / SwDled bật tắt cả mạng
             {"gateway":612,"device_addr":A,"group_ids":[…]} nhóm DALI (index_in_root-2)
@@ -401,6 +402,15 @@ def control_state(data: dict, device: CloudDevice) -> tuple[bool, str | None]:
         return _NOT_CONTROL
     if gateway == "50" and "action" in data:
         return True, _code_state(data["action"], channel) if str(data.get("device_addr")) == addr else None
+    if gateway == "50" and isinstance(data.get("actions"), list):
+        # Bộ trung tâm báo trạng thái mọi kênh của công tắc mesh (EspHandler.setSwitchTurnStatus):
+        # actions[kênh-1] lẻ = bật, chẵn (kể cả 0) = tắt. Bắt được khi bấm nút NEO thật
+        # (03/12/2026): {"gateway":50,"u":0,"device_addr":57,"act_id":33,"actions":[1,0]}.
+        if str(data.get("device_addr")) != addr or not channel.isdigit():
+            return True, None
+        states, index = data["actions"], int(channel) - 1
+        value = states[index] if 0 <= index < len(states) else None
+        return True, (_ON if value % 2 else _OFF) if isinstance(value, int) else None
     if gateway in {"998", "1002"} and isinstance(data.get("dev"), list):
         for item in data["dev"]:
             if isinstance(item, dict) and str(item.get("addr")) == addr:
