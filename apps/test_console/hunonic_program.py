@@ -57,7 +57,7 @@ OPS: dict[str, tuple[set[str], set[str]]] = {
     "delete_scene_auto": ({"name"}, set()),
 }
 DEVICE_FIELDS = {"device", "trigger"}
-WHERE_KEYS = {"kind", "type", "connectivity", "name", "name_contains", "root_type", "capability"}
+WHERE_KEYS = {"kind", "type", "connectivity", "name", "name_contains", "root_type", "capability", "online"}
 #: Bước tự đo kết quả bằng nguồn tất định (Lịch sử / MQTT / cây UI).
 VERIFYING_OPS = {"expect_state", "verify_timer_fire", "verify_scene_press", "verify_reaction", "create_scene_auto",
                  "delete_scene_auto"}
@@ -228,6 +228,8 @@ def pick(inventory: list[dict], catalog: Catalog, where: dict, exclude: set[str]
     def ok(card: dict) -> bool:
         if card["id"] in exclude:
             return False
+        if where.get("online") is not None and bool(card.get("online")) != bool(where["online"]):
+            return False
         if where.get("name") and _fold(card["name"]) != _fold(where["name"]):
             return False
         if where.get("name_contains") and _fold(where["name_contains"]) not in _fold(card["name"]):
@@ -360,6 +362,8 @@ def validation_errors(program: Any) -> list[str]:
                 errors.append(f"{where}: as phải là tên biến chữ thường")
             if not isinstance(cond, dict) or set(cond) - WHERE_KEYS or not cond:
                 errors.append(f"{where}: where chỉ nhận {sorted(WHERE_KEYS)}")
+            elif "online" in cond and not isinstance(cond["online"], bool):
+                errors.append(f"{where}: online phải là true/false")
             elif cond.get("connectivity") and cond["connectivity"] not in CONNECTIVITY:
                 errors.append(f"{where}: connectivity phải là một trong {CONNECTIVITY}")
             elif cond.get("capability") and cond["capability"] not in CAPABILITIES:
@@ -475,9 +479,9 @@ SYSTEM_PROMPT = """Bạn dịch yêu cầu test app nhà thông minh Hunonic (An
 Các op (giá trị "device"/"trigger" là tên thiết bị đúng như tester viết, hoặc "$biến"):
 - login {account}: đăng nhập tài khoản đã lưu trong app.
 - switch_house {house}: chuyển sang nhà.
-- find_devices {as, where}: XEM thiết bị khớp where trong "Thiết bị hay dùng" ở Trang chủ, gán danh sách (có thể rỗng) vào $as. Dùng khi tester hỏi "xem có … không".
+- find_devices {as, where}: XEM/TRẢ LỜI thiết bị nào trong nhà đang mở khớp where (danh sách thiết bị của nhà + trạng thái trên thẻ Trang chủ), gán danh sách (có thể rỗng) vào $as và báo chi tiết từng thiết bị. Dùng khi tester HỎI "xem có … không", "có bao nhiêu …", "… nào đang online". Câu hỏi thì chỉ cần find_devices, không thêm bước thao tác.
 - Mọi bước nhận thêm if: {"empty": "$biến"} (chỉ chạy khi danh sách rỗng) hoặc {"exists": "$biến"}. Dùng cho "nếu không có thì …"/"nếu có thì …".
-- pick_device {as, where, not?, all?}: chọn thiết bị thật trong nhà đang mở và gán vào biến $as. Dùng khi tester mô tả loại thiết bị thay vì tên. all: true khi tester nói "tất cả/hết các" (biến là danh sách; set_power/expect_state/verify_* lặp qua từng thiết bị). where: kind (id nhóm bên dưới), type (từ chỉ loại thiết bị như tên trong danh mục: "ổ cắm", "aptomat", "cảm biến cửa", "rèm", "công tắc cầu thang"), connectivity (wifi|lan|rf|sim|ble|ir; "mesh"/"LAN"/"qua bộ trung tâm" = lan), capability (timer|manual|auto_condition|auto_action|scheduled — vai trò thiết bị phải đảm nhận), name, name_contains, root_type. not: các biến không được trùng.
+- pick_device {as, where, not?, all?}: chọn thiết bị thật trong nhà đang mở và gán vào biến $as. Dùng khi tester mô tả loại thiết bị thay vì tên. all: true khi tester nói "tất cả/hết các" (biến là danh sách; set_power/expect_state/verify_* lặp qua từng thiết bị). where: kind (id nhóm bên dưới), type (từ chỉ loại thiết bị như tên trong danh mục: "ổ cắm", "aptomat", "cảm biến cửa", "rèm", "công tắc cầu thang"), connectivity (wifi|lan|rf|sim|ble|ir; "mesh"/"LAN"/"qua bộ trung tâm" = lan), capability (timer|manual|auto_condition|auto_action|scheduled — vai trò thiết bị phải đảm nhận), name, name_contains, root_type, online (true khi hỏi thiết bị đang online/đang kết nối, false khi hỏi thiết bị mất kết nối; không nói thì bỏ qua). not: các biến không được trùng.
 - set_power {device, state}: bật/tắt thiết bị qua thẻ.
 - expect_state {device, state}: kiểm tra trạng thái hiện tại.
 - open {workflow}: mở màn hình theo id workflow KB (vd navigation.open_notifications).
@@ -670,11 +674,16 @@ class Runner:
             if step["op"] in VERIFYING_OPS:
                 self.unverified_agent.clear()  # kết quả của các bước LLM trước đó đã được đo
         source = f"{len(steps) - self.agent_steps} bước Test ID, {self.agent_steps} bước LLM"
+        answers = getattr(self, "answers", [])
+        # Câu hỏi của tester: câu trả lời đứng ĐẦU kết luận (console lấy dòng PASS làm kết luận, cắt 300 ký tự).
+        lead = ("Trả lời: " + " | ".join(answers) + " · ") if answers else ""
         if self.unverified_agent:
             done = f" ({'; '.join(self.verified)} ĐẠT)" if self.verified else ""
-            print(f"CHƯA XÁC MINH: bước LLM chưa được kiểm chứng: {' | '.join(self.unverified_agent)}{done} · {source}.")
+            print(f"CHƯA XÁC MINH: {lead}bước LLM chưa được kiểm chứng: {' | '.join(self.unverified_agent)}{done} · {source}.")
         elif self.verified:
-            print(f"PASS: {len(self.verified)} kiểm chứng ĐẠT ({'; '.join(self.verified)}) · {source}.")
+            print(f"PASS: {lead}{len(self.verified)} kiểm chứng ĐẠT ({'; '.join(self.verified)}) · {source}.")
+        elif answers:
+            print(f"PASS: {lead}{source}.")
         else:
             print(f"CHƯA XÁC MINH: chương trình chạy hết ({source}) nhưng không có bước kiểm chứng tất định.")
 
@@ -718,27 +727,79 @@ class Runner:
         return cards
 
     def op_find_devices(self, step):
-        """Thiết bị khớp điều kiện trong "Thiết bị hay dùng" ở Trang chủ (không vào tab Phòng).
+        """Trả lời "nhà có … không": thiết bị khớp ``where`` trong nhà đang mở.
 
-        Kết quả là danh sách (có thể rỗng) gán vào biến; bước sau dùng ``if`` để rẽ nhánh.
+        Nguồn: danh sách API của nhà (đủ mọi phòng, có root_type) + trạng thái online/bật-tắt trên
+        thẻ "Thiết bị hay dùng" (app thấy qua MQTT, mới hơn API). Không có API thì chỉ thẻ Trang chủ.
+        Kết quả là danh sách (có thể rỗng) gán vào biến; bước sau dùng ``if`` để rẽ nhánh. Câu trả
+        lời kèm chi tiết từng thiết bị được đưa vào kết luận của task.
         """
+        where = dict(step["where"])
         found: dict = {}
         self.flows.select_tab(self.device, "home-tab")
         _scroll_collect(self.flows, self.device, found, "", 8)
+        cards_ui = {_fold(c["name"]): c for c in found.values() if c["name"]}
+        inventory = self._api_inventory()
+        source = "danh sách thiết bị của nhà (API) + thẻ Trang chủ"
+        if inventory is None:
+            inventory, source = [], "thẻ Thiết bị hay dùng ở Trang chủ"
+            for card in found.values():
+                if not card["root_type"]:
+                    known = self._classify(card["name"])
+                    card = dict(card, root_type=known["root_type"], connectivity=card["connectivity"] or known["connectivity"])
+                inventory.append(card)
         cards = []
-        for card in found.values():
-            if not card["root_type"]:
-                known = self._classify(card["name"])
-                card = dict(card, root_type=known["root_type"], connectivity=card["connectivity"] or known["connectivity"])
+        for card in inventory:
+            ui = cards_ui.get(_fold(card["name"]))
+            if ui:  # trạng thái app đang hiển thị mới hơn API
+                card = dict(card, online=ui["online"], state=ui.get("state", ""), status=ui.get("status", ""), on_home=True)
             cards.append(card)
+        if self.inventory is None:
+            self.inventory = cards
+        online_wanted = where.pop("online", None)
         try:
-            matched, _ = pick(cards, self.catalog, step["where"], set(), False, True)
+            same_kind, _ = pick(cards, self.catalog, where, set(), False, True)
         except ProgramError:
-            matched = []
+            same_kind = []
+        matched = [c for c in same_kind if online_wanted is None or bool(c["online"]) == online_wanted]
         self.vars[step["as"]] = matched
-        names = ", ".join(c["name"] for c in matched) or "không có"
-        say(f"Thiết bị hay dùng: {len(cards)} thẻ; khớp {json.dumps(step['where'], ensure_ascii=False)}: {names}.")
-        self.observations = getattr(self, "observations", []) + [f"{step['as']}: {names}"]
+
+        what = self._describe_where(step["where"])
+        if matched:
+            answer = f"CÓ {len(matched)} {what}: " + ", ".join(c["name"] for c in matched)
+        else:
+            answer = f"KHÔNG có {what}"
+            others = [c for c in same_kind if c not in matched]
+            if others:
+                answer += f" (cùng loại nhưng {'mất kết nối' if online_wanted else 'đang online'}: " \
+                          + ", ".join(c["name"] for c in others) + ")"
+            elif online_wanted is not None:
+                answer += " (nhà không có thiết bị loại này)"
+        say(f"Trả lời: {answer}.")
+        say(f"Nguồn: {source}; {len(cards)} thiết bị trong nhà, {len(same_kind)} cùng loại.")
+        for card in same_kind:
+            entry = self.catalog.entry(card.get("root_type", "")) or {}
+            state = card.get("status") or ("online" if card["online"] else "mất kết nối")
+            mark = "✔" if card in matched else "·"
+            say(f"  {mark} {card['name']} · {entry.get('name') or card.get('root_type') or '?'} · "
+                f"{card.get('connectivity') or '?'} · {'online' if card['online'] else 'mất kết nối'}"
+                + (f" · {state}" if card.get("status") else "")
+                + (f" · phòng {card['room']}" if card.get("room") else "")
+                + ("" if card.get("on_home") else " · không có trên Trang chủ (trạng thái theo API)"))
+        self.observations = getattr(self, "observations", []) + [f"{step['as']}: {', '.join(c['name'] for c in matched) or 'không có'}"]
+        self.answers = getattr(self, "answers", []) + [answer]
+
+    def _describe_where(self, where: dict) -> str:
+        parts = [where.get("type") or where.get("kind") or where.get("root_type") or "thiết bị"]
+        if where.get("connectivity"):
+            parts.append({"lan": "mesh"}.get(where["connectivity"], where["connectivity"]))
+        if where.get("name_contains"):
+            parts.append(f"tên có '{where['name_contains']}'")
+        if where.get("online") is True:
+            parts.append("đang online")
+        elif where.get("online") is False:
+            parts.append("mất kết nối")
+        return " ".join(parts)
 
     def _refresh_online(self) -> None:
         """Trạng thái online của API có thể trễ (server ghi lần online cuối); thẻ trong

@@ -168,6 +168,7 @@ def test_find_devices_and_if_branching(runner, monkeypatch, capsys):
     monkeypatch.setattr(program, "_scroll_collect", lambda flows, device, found, room, swipes: found.update({
         "1": {"id": "1", "name": "Wifi 2", "root_type": "", "connectivity": "", "online": True, "status": "", "state": ""}}))
     monkeypatch.setattr(fixed, "select_tab", lambda device, tab: None)
+    monkeypatch.setattr(program.Runner, "_api_inventory", lambda self: None)  # chỉ có thẻ Trang chủ
     ran = []
     monkeypatch.setattr(program.Runner, "op_switch_house", lambda self, step: ran.append(step["house"]), raising=False)
     runner.run({"steps": [
@@ -182,3 +183,44 @@ def test_find_devices_and_if_branching(runner, monkeypatch, capsys):
 def test_if_requires_a_declared_variable():
     errors = program.validation_errors({"steps": [{"op": "login", "account": "1", "if": {"empty": "$x"}}]})
     assert any("if dùng biến chưa khai báo" in e for e in errors)
+
+
+def _house(monkeypatch, api, home):
+    monkeypatch.setattr(program, "_scroll_collect", lambda flows, device, found, room, swipes: found.update(
+        {c["name"]: dict({"id": c["name"], "root_type": "", "connectivity": "", "status": "", "state": ""}, **c)
+         for c in home}))
+    monkeypatch.setattr(fixed, "select_tab", lambda device, tab: None)
+    monkeypatch.setattr(program.Runner, "_api_inventory", lambda self: [
+        dict({"id": c["name"], "status": "", "state": "", "room": "Phòng khách"}, **c) for c in api])
+
+
+def test_question_gets_a_detailed_answer_in_the_verdict(runner, monkeypatch, capsys):
+    """'xem có công tắc wifi đang online không' → kết luận nêu câu trả lời và từng thiết bị."""
+    _house(monkeypatch, api=[
+        {"name": "Wifi 1", "root_type": "wsdatic3v", "connectivity": "wifi", "online": True},
+        {"name": "Công tắc 13", "root_type": "wswitch3v", "connectivity": "wifi", "online": True},
+        {"name": "Công tắc 8", "root_type": "GACHwswitch", "connectivity": "lan", "online": True},
+    ], home=[{"name": "Wifi 1", "online": False, "status": "Mất kết nối"},
+             {"name": "Công tắc 13", "online": True, "status": "Đang tắt"}])
+    runner.run({"steps": [{"op": "find_devices", "as": "sw",
+                           "where": {"type": "công tắc", "connectivity": "wifi", "online": True}}]})
+    out = capsys.readouterr().out
+    assert "PASS: Trả lời: CÓ 1 công tắc wifi đang online: Công tắc 13" in out
+    assert "✔ Công tắc 13" in out and "· Wifi 1" in out and "mất kết nối" in out  # Wifi 1 theo thẻ, không theo API
+    assert "Công tắc 8" not in out.split("Trả lời:")[1].split("\n")[0]
+    assert [c["name"] for c in runner.vars["sw"]] == ["Công tắc 13"]
+
+
+def test_question_with_no_match_says_why(runner, monkeypatch, capsys):
+    _house(monkeypatch, api=[{"name": "Wifi 1", "root_type": "wsdatic3v", "connectivity": "wifi", "online": True}],
+           home=[{"name": "Wifi 1", "online": False, "status": "Mất kết nối"}])
+    runner.run({"steps": [{"op": "find_devices", "as": "sw",
+                           "where": {"type": "công tắc", "connectivity": "wifi", "online": True}}]})
+    out = capsys.readouterr().out
+    assert "PASS: Trả lời: KHÔNG có công tắc wifi đang online (cùng loại nhưng mất kết nối: Wifi 1)" in out
+
+
+def test_online_filter_is_validated():
+    bad = program.validation_errors({"steps": [{"op": "find_devices", "as": "x", "where": {"online": "yes"}}]})
+    assert any("online phải là true/false" in e for e in bad)
+    assert not program.validation_errors({"steps": [{"op": "find_devices", "as": "x", "where": {"online": False}}]})
