@@ -101,3 +101,22 @@ def test_verify_neo_validation():
     ]})
     text = " | ".join(bad)
     assert "expect phải là danh sách" in text and "sao hoả" in text and "'lưng chừng'" in text
+
+
+def test_neo_scene_op_validation():
+    import hunonic_program as program
+    assert not program.validation_errors({"steps": [
+        {"op": "link_neo_scene", "neo": "N", "button": "ngôi sao", "press": "nhấn 1 lần", "scenes": ["Yyy", "66"]}]})
+    bad = program.validation_errors({"steps": [
+        {"op": "link_neo_scene", "neo": "N", "button": "ngôi sao", "scenes": []},
+        {"op": "link_neo_scene", "neo": "N", "button": "sao băng", "scenes": ["X"]},
+        {"op": "verify_neo", "neo": "N", "expect": [{"button": "vuông", "scenes": [5]}]},
+    ]})
+    text = " | ".join(bad)
+    assert "scenes phải là danh sách" in text and "sao băng" in text
+
+
+def test_verify_neo_accepts_scenes_only_entry():
+    import hunonic_program as program
+    assert not program.validation_errors({"steps": [
+        {"op": "verify_neo", "neo": "N", "expect": [{"button": "ngôi sao", "press": "nhấn 1 lần", "scenes": ["Yyy"]}]}]})

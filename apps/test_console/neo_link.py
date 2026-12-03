@@ -175,6 +175,74 @@ class NeoLink:
             out[press] = [(r.name, r.state) for r in self.rows()]
         return out
 
+    def scene_rows(self) -> list[tuple[str, dict]]:
+        """Các dòng dưới "Ngữ cảnh đã chọn" của tab đang mở: (tên ngữ cảnh, nút xoá)."""
+        nodes = self.nodes()
+        header = next((n for n in nodes if _clean(n.get("text", "")) == "Ngữ cảnh đã chọn"), None)
+        save = next((n for n in nodes if _clean(n.get("content-desc", "")) == "Lưu lại"), None)
+        if header is None:
+            return []
+        top = _box(header)[3]
+        bottom = _box(save)[1] if save else 10 ** 9
+        rows = []
+        for node in nodes:
+            text = _clean(node.get("text", ""))
+            y = _box(node)[1]
+            if not text or _glyph(text) or text == "Ngữ cảnh đã chọn" or not (top <= y < bottom):
+                continue
+            box = _box(node)
+            delete = next((c for c in nodes if c.get("clickable") == "true"
+                           and _box(c)[0] >= box[2] and abs(_box(c)[1] - box[1]) < 90), None)
+            rows.append((text, dict(delete) if delete else {}))
+        return rows
+
+    def read_scenes(self) -> dict[str, list[str]]:
+        """{kiểu nhấn: [tên ngữ cảnh]} cho cả 3 tab của màn nút đang mở."""
+        out: dict[str, list[str]] = {}
+        for press in PRESSES:
+            self.select_press(press)
+            time.sleep(0.4)
+            out[press] = sorted(name for name, _ in self.scene_rows())
+        return out
+
+    def configure_scenes(self, scenes: list[str]) -> list[str]:
+        """Đặt danh sách "Ngữ cảnh đã chọn" của tab đang mở = ``scenes`` (rỗng = gỡ hết).
+
+        Màn "Chọn ngữ cảnh" tích sẵn các ngữ cảnh đang lưu; chỉ cần chạm vào phần khác nhau
+        (cần thêm hoặc cần bỏ) đúng một lần rồi Lưu lại."""
+        want = set(scenes)
+        current = {name: delete for name, delete in self.scene_rows()}
+        if set(current) == want:
+            return sorted(current)
+        # Bỏ ngữ cảnh thừa bằng icon xoá ở hàng (xoá ngay, cần "Lưu lại" của màn nút để lưu).
+        removed = False
+        for name in set(current) - want:
+            delete = next((d for n, d in self.scene_rows() if n == name and d), None)
+            if not delete:
+                raise NeoError(f"Không thấy nút xoá của ngữ cảnh {name}.")
+            self.device.tap(delete)
+            time.sleep(0.6)
+            removed = True
+        # Thêm ngữ cảnh thiếu qua màn "Chọn ngữ cảnh" (tích rồi Lưu lại — lưu ngay qua API).
+        to_add = want - set(current)
+        if to_add:
+            if "Chưa có hành động" in self.texts():
+                self.tap_desc("Chưa có hành động")
+            else:
+                self.tap_desc("Thiết bị đã chọn")
+            self.tap_text("Kích hoạt ngữ cảnh chạy khi ấn")
+            self.device.wait("màn Chọn ngữ cảnh", lambda n: _clean(n.get("text", "")) == "Chọn ngữ cảnh")
+            for name in to_add:
+                card = self.device.wait(f"ngữ cảnh {name}", lambda n, nm=name: n.get("clickable") == "true"
+                                        and _clean(n.get("content-desc", "")) == nm)
+                self.device.tap(card)
+                time.sleep(0.4)
+            self.tap_desc("Lưu lại")
+            self.device.wait("màn liên kết nút", lambda n: _clean(n.get("text", "")) in {f"Nút {k}" for k in BUTTONS})
+        if removed:
+            self.save()  # lưu phần đã xoá (nút Lưu lại mờ nếu đã lưu qua màn chọn thì bỏ qua)
+        return sorted(name for name, _ in self.scene_rows())
+
     def open_button(self, neo_card: dict, button) -> None:
         """Từ thẻ NEO (đang thấy) → màn liên kết của nút."""
         label = self.button_label(button)
