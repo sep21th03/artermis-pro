@@ -6,7 +6,7 @@
 #
 # Biến môi trường (tuỳ chọn):
 #   REPORT_HOST=root@103.199.18.222  REPORT_DIR=/var/www/hunonic-report  REPORT_PORT=8090
-#   REPORT_USER=hunonic   (tài khoản xem báo cáo, chỉ dùng khi --setup)
+#   REPORT_USER=hunonic   (tài khoản xem báo cáo, chỉ dùng khi --setup; REPORT_VIEW_PASS để khỏi hỏi)
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
@@ -16,25 +16,28 @@ PORT=${REPORT_PORT:-8090}
 VIEWER=${REPORT_USER:-hunonic}
 OUT="$HERE/data/report"
 # Một kết nối ssh dùng chung cho mọi lệnh bên dưới: chỉ nhập mật khẩu một lần.
-SOCK="${TMPDIR:-/tmp}/hunonic-report-ssh-%r@%h"
+SOCK=${REPORT_SSH_SOCK:-"${TMPDIR:-/tmp}/hunonic-report-ssh-%r@%h"}
 SSH="ssh -o ControlMaster=auto -o ControlPath=$SOCK -o ControlPersist=120"
 
 "$ROOT/.venv/bin/python" "$HERE/publish_report.py" --out "$OUT"
 
 if [ "${1:-}" = "--setup" ]; then
-  printf 'Mật khẩu cho tài khoản xem báo cáo "%s": ' "$VIEWER"
-  stty -echo; read -r VIEW_PASS; stty echo; echo
+  VIEW_PASS=${REPORT_VIEW_PASS:-}
+  if [ -z "$VIEW_PASS" ]; then
+    printf 'Mật khẩu cho tài khoản xem báo cáo "%s": ' "$VIEWER"
+    stty -echo; read -r VIEW_PASS; stty echo; echo
+  fi
   HASH=$(openssl passwd -apr1 "$VIEW_PASS")
-  $SSH "$HOST" sh -s "$DIR" "$PORT" "$VIEWER" "$HASH" <<'REMOTE'
+  $SSH "$HOST" "sh -s '$DIR' '$PORT' '$VIEWER' '$HASH'" <<'REMOTE'
 set -eu
 DIR=$1 PORT=$2 VIEWER=$3 HASH=$4
 CONF=/etc/nginx/conf.d/hunonic-report.conf
 command -v nginx >/dev/null || { echo "VPS chưa có nginx: apt-get install -y nginx rồi chạy lại."; exit 1; }
-if [ -e "$CONF" ]; then echo "Đã có $CONF, giữ nguyên (xoá file đó nếu muốn tạo lại)."; else
+printf '%s:%s\n' "$VIEWER" "$HASH" > /etc/nginx/hunonic-report.htpasswd
+chmod 640 /etc/nginx/hunonic-report.htpasswd; chgrp www-data /etc/nginx/hunonic-report.htpasswd 2>/dev/null || true
+if [ -e "$CONF" ]; then echo "Đã có $CONF, giữ nguyên cấu hình (đã cập nhật mật khẩu xem)."; else
   if ss -ltn | awk '{print $4}' | grep -q ":$PORT\$"; then echo "Cổng $PORT đang bận: đặt REPORT_PORT khác."; exit 1; fi
   mkdir -p "$DIR"
-  printf '%s:%s\n' "$VIEWER" "$HASH" > /etc/nginx/hunonic-report.htpasswd
-  chmod 640 /etc/nginx/hunonic-report.htpasswd; chgrp www-data /etc/nginx/hunonic-report.htpasswd 2>/dev/null || true
   cat > "$CONF" <<EOF
 server {
     listen $PORT;
@@ -56,5 +59,5 @@ fi
 
 $SSH "$HOST" "mkdir -p '$DIR'"
 rsync -az --delete -e "$SSH" "$OUT/" "$HOST:$DIR/"
-$SSH -O exit "$HOST" 2>/dev/null || true
+[ -n "${REPORT_SSH_SOCK:-}" ] || $SSH -O exit "$HOST" 2>/dev/null || true
 echo "Xong: http://${HOST#*@}:$PORT/"
