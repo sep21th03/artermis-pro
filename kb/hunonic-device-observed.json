@@ -1,0 +1,15 @@
+{
+ "note": "Quan sát trên máy thật, ghi đè/bổ sung cho mô phỏng (kb/hunonic-device-profiles.json). Đo 03/12/2026, SM-A066B, nhà có DALI, app có testID.",
+ "profiles": {
+  "GACHDaliMaster": {
+   "scene_sheet": {"title": "Chọn trạng thái", "options": ["Bật", "Tắt", "Cài độ ấm", "Cài độ sáng", "Cài độ ấm và độ sáng", "Không chọn"],
+                   "picker_label": {"bật": "Bật", "cài độ sáng": "Độ sáng: N%", "cài độ ấm và độ sáng": "Độ sáng: N% - Độ ấm: M%"}},
+   "timer_server_options": ["Bật", "Tắt", "Cài độ sáng", "Cài chủ đề"],
+   "timer_row_label": "- Độ sáng N%",
+   "detail": "giữ thẻ mở màn điều khiển; Chi tiết thiết bị ở nút cài đặt góc trên phải"
+  },
+  "GACHSwDled6": {
+   "scene_sheet": {"title": "Chọn trạng thái", "options": ["Bật", "Tắt", "Cài độ ấm", "Cài độ sáng", "Cài độ ấm và độ sáng", "Không chọn"]}
+  }
+ }
+}

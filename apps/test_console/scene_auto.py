@@ -64,6 +64,11 @@ def _center_y(attrib: dict) -> float:
     return (top + bottom) / 2
 
 
+def _state_key(text: str) -> str:
+    """"Độ sáng: 56% - Độ ấm: 28%" (màn chọn), "độ sáng 56%, độ ấm 28%" (màn sửa) → cùng một khoá."""
+    return " ".join(re.sub(r"[:,\-]", " ", str(text)).casefold().split())
+
+
 class SceneError(RuntimeError):
     pass
 
@@ -221,11 +226,12 @@ class SceneAuto:
         taps = 4
         if root and not outputs:
             plan = _profiles.scene_plan(root, self.mode, state)
-            if plan["taps"] == 0 and "màn" in plan.get("reason", "") and "IO_GATEWAY" not in plan["reason"]:
+            kind = plan.get("kind")
+            if kind == "screen" and "IO_GATEWAY" not in plan["reason"]:
                 raise SceneError(f"{name} ({root}): {plan['reason']}; bộ thực thi chưa hỗ trợ, giao LLM.")
-            if plan["taps"] == 0 and "vòng nhãn" in plan.get("reason", ""):
+            if kind == "missing":
                 raise SceneError(f"{name} ({root}) không có trạng thái '{state}': {plan['reason']}.")
-            if plan["taps"]:
+            if kind == "cycle":
                 taps = plan["taps"] + 1  # đủ một vòng, không chạm thừa
         for _ in range(taps):
             item = self._find_item(name)
@@ -235,7 +241,13 @@ class SceneAuto:
             time.sleep(0.5)
             if self._outputs_screen():
                 return self._set_outputs(name, state, outputs)
+            if self._state_sheet():
+                # DALI, cửa…: chạm mở bottom sheet "Chọn trạng thái" thay vì đổi nhãn.
+                return self.flows.choose_action(self.device, state)
         raise SceneError(f"Không đặt được {name} = {state} trên màn chọn thiết bị.")
+
+    def _state_sheet(self) -> bool:
+        return any(_clean(n.get("text", "")).casefold() in self.flows.SHEET_TITLES for n in self.nodes())
 
     def _outputs_screen(self) -> bool:
         return any(_clean(n.get("text", "")) == "Đầu ra" for n in self.nodes())
@@ -368,8 +380,8 @@ class SceneAuto:
         shown_actions = self.editor_rows("Hành động", "Thư mục lưu")
         for label, wanted, shown in (("điều kiện", chosen_conditions, shown_conditions),
                                      ("hành động", chosen_actions, shown_actions)):
-            missing = [f"{n}={s}" for n, s in wanted if (n, s) not in [(a, b) for a, b in shown]
-                       and (_fold(n), s) not in [(_fold(a), b) for a, b in shown]]
+            seen = {(_fold(a), _state_key(b)) for a, b in shown}
+            missing = [f"{n}={s}" for n, s in wanted if (_fold(n), _state_key(s)) not in seen]
             if missing:
                 raise SceneError(f"Màn sửa không hiện {label} {missing} (thấy {shown}).")
         self.tap_text("Lưu ngữ cảnh", "nút Lưu ngữ cảnh")

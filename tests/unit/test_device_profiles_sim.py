@@ -130,7 +130,7 @@ def test_timer_support_matrix():
 def test_scene_picker_cycle_is_known_for_switches(mode):
     for root in ("wswitch3v", "GACHwswitch", "wsdatic3v"):
         plan = device_profiles.scene_plan(root, mode, "bật")
-        assert plan == {"taps": 1, "labels": ["Bật", "Tắt", "Không chọn"]}
+        assert plan == {"taps": 1, "kind": "cycle", "labels": ["Bật", "Tắt", "Không chọn"]}
         assert device_profiles.scene_plan(root, mode, "tắt")["taps"] == 2
 
 
@@ -179,12 +179,31 @@ def test_scene_picker_reaches_the_state_with_the_simulated_number_of_taps(root, 
     assert scene.taps == taps
 
 
-def test_scene_picker_fails_fast_for_types_with_their_own_sheet(monkeypatch):
-    scene = PickerScene("sdoor", ["Không chọn"])
-    scene.mode = "auto_condition"
-    with pytest.raises(scene_auto.SceneError, match="sheet riêng"):
+def test_scene_picker_uses_the_bottom_sheet_for_dali_and_doors(monkeypatch):
+    """DALI (quan sát trên máy) và cửa (mô phỏng: refSelectDoor.show) chạm mở bottom sheet."""
+    chosen = []
+    monkeypatch.setattr(fixed, "choose_action", lambda device, state: chosen.append(state) or state)
+    for root in ("GACHDaliMaster", "GACHSwDled6", "sdoor"):
+        scene = PickerScene(root, ["Không chọn"])
+        scene._state_sheet = lambda: True
+        scene.mode = "auto_action"
+        assert scene.set_item_state("Thiết bị A", "độ sáng 40%") == "độ sáng 40%"
+        assert scene.taps == 1
+    assert chosen == ["độ sáng 40%"] * 3
+
+
+def test_scene_picker_fails_fast_for_types_with_their_own_screen():
+    scene = PickerScene("fanac", ["Không chọn"])
+    scene.mode = "auto_action"
+    with pytest.raises(scene_auto.SceneError, match="màn riêng"):
         scene.set_item_state("Thiết bị A", "bật")
     assert scene.taps == 0
+
+
+def test_dali_slider_actions_are_parsed():
+    assert fixed.parse_action("bật") == ("bật", {})
+    assert fixed.parse_action("Độ sáng 40%") == ("cài độ sáng", {"Độ sáng": 40})
+    assert fixed.parse_action("độ sáng 56% - độ ấm: 28%") == ("cài độ ấm và độ sáng", {"Độ sáng": 56, "Độ ấm": 28})
 
 
 def test_scene_picker_rejects_a_state_the_type_does_not_have():

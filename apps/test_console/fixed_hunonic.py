@@ -901,6 +901,27 @@ def alarm_rows(device):
     return rows
 
 
+def detail_item(device, card_node, description, selector):
+    """Giữ thẻ thiết bị rồi lấy mục ``selector`` (Hẹn giờ, Lịch sử…) trong Chi tiết thiết bị.
+
+    Phần lớn thiết bị: giữ thẻ → Chi tiết thiết bị. DALI (GACHDaliMaster…) giữ thẻ mở màn điều
+    khiển (độ sáng, chủ đề LED); Chi tiết thiết bị nằm sau nút cài đặt góc trên phải (đo 03/12/2026).
+    """
+    device.hold(card_node)
+    try:
+        return device.wait(description, selector, timeout=3)
+    except RuntimeError:
+        pass
+    if not any(n.get("text", "").strip() == "Chi tiết thiết bị" for n in device.nodes()):
+        width = int(re.search(r"(\d+)x(\d+)", device.run("shell", "wm", "size").splitlines()[-1]).group(1))
+        corner = [n for n in device.nodes() if n.get("clickable") == "true" and n.get("bounds")
+                  and (b := list(map(int, re.findall(r"\d+", n["bounds"])))) and b[0] > width * 0.8 and b[3] < 200]
+        if corner:
+            device.tap(min(corner, key=lambda n: int(re.findall(r"\d+", n["bounds"])[1])))
+            device.wait("màn Chi tiết thiết bị", labeled("Chi tiết thiết bị"))
+    return device.scroll_to(description, selector)
+
+
 def open_timer_list(device, name):
     """Từ màn có thẻ của ``name`` (hoặc đang ở danh sách hẹn giờ của nó) → danh sách Hẹn giờ."""
     tree = device.tree()
@@ -909,8 +930,7 @@ def open_timer_list(device, name):
     card = switch_card(tree, name)
     if not card:
         raise RuntimeError(f"Không thấy thẻ {name} để mở Hẹn giờ.")
-    device.hold(card[0])
-    device.tap(device.scroll_to("mục Hẹn giờ", identified("device-timers")))
+    device.tap(detail_item(device, card[0], "mục Hẹn giờ", identified("device-timers")))
     device.wait("alarm-add", identified("alarm-add"))
     if not timer_list_matches(device.tree(), name):
         raise RuntimeError(f"Danh sách hẹn giờ đang mở không phải của {name}.")
@@ -1035,6 +1055,100 @@ def timer_list_matches(tree, name):
     )
 
 
+# Tiêu đề các action sheet / bottom sheet chọn hành động: form hẹn giờ ("Chọn hành động") và màn
+# chọn thiết bị của ngữ cảnh cho DALI, cửa… ("Chọn trạng thái", đo 03/12/2026 trên nhà có DALI).
+SHEET_TITLES = {"chọn hành động", "chọn trạng thái"}
+# Lựa chọn mở hộp thoại thanh trượt: nhãn lựa chọn → các thanh trượt trong hộp thoại.
+SLIDER_OPTIONS = {
+    "cài độ sáng": ("Độ sáng",),
+    "cài độ ấm": ("Độ ấm",),
+    "cài độ ấm và độ sáng": ("Độ sáng", "Độ ấm"),
+}
+
+
+def parse_action(action):
+    """"bật" → ("bật", {}); "độ sáng 40%" → ("cài độ sáng", {"Độ sáng": 40});
+    "độ sáng 40% độ ấm 30%" → ("cài độ ấm và độ sáng", {...}). Nhãn khác giữ nguyên."""
+    text = " ".join(str(action).split()).casefold()
+    values = {}
+    for label in ("Độ sáng", "Độ ấm"):
+        match = re.search(rf"{label.casefold()}\s*:?\s*(\d{{1,3}})\s*%?", text)
+        if match:
+            values[label] = max(0, min(100, int(match.group(1))))
+    if not values:
+        return text, {}
+    option = ("cài độ ấm và độ sáng" if len(values) == 2
+              else "cài độ sáng" if "Độ sáng" in values else "cài độ ấm")
+    return option, values
+
+
+def _percent_beside(device, label):
+    """(nút "NN%" cùng hàng thanh trượt của ``label``, giá trị) trong hộp thoại đang mở."""
+    deadline = time.monotonic() + 4  # hộp thoại hiện sau khi sheet đóng (~0,5s)
+    while True:
+        nodes = device.nodes()
+        head = next((n for n in nodes if n.get("text", "").strip() == label), None)
+        if head is not None or time.monotonic() >= deadline:
+            break
+        time.sleep(0.3)
+    if head is None:
+        raise RuntimeError(f"Không thấy thanh trượt {label}.")
+    top = int(re.findall(r"\d+", head["bounds"])[1])
+    below = [n for n in nodes if re.fullmatch(r"\d{1,3}%", n.get("text", "").strip())
+             and int(re.findall(r"\d+", n["bounds"])[1]) > top]
+    if not below:
+        raise RuntimeError(f"Không đọc được % của {label}.")
+    node = min(below, key=lambda n: int(re.findall(r"\d+", n["bounds"])[1]))
+    return node, int(node["text"].strip().rstrip("%"))
+
+
+def set_slider(device, label, percent, attempts=4):
+    """Kéo thanh trượt ``label`` (Độ sáng / Độ ấm) tới ``percent`` ±2, đọc lại số % sau mỗi lần kéo.
+
+    Thanh trượt không có node trợ năng; chỉ có ô "NN%" bên phải cùng hàng. Đo trên SM-A066B
+    (720px): tâm nút trượt ở 0% là x≈147 (0,204·rộng), mép phải ray ≈ trái ô % − 35.
+    """
+    width = int(re.search(r"(\d+)x(\d+)", device.run("shell", "wm", "size").splitlines()[-1]).group(1))
+    for _ in range(attempts):
+        node, current = _percent_beside(device, label)
+        if abs(current - percent) <= 2:
+            return current
+        left_box, top, _, bottom = map(int, re.findall(r"\d+", node["bounds"]))
+        start, end = round(width * 0.204), left_box - 35
+        y = (top + bottom) // 2
+        x = lambda p: str(round(start + (end - start) * p / 100))  # noqa: E731
+        device.run("shell", "input", "swipe", x(current), str(y), x(percent), str(y), "600")
+        time.sleep(0.6)
+    node, current = _percent_beside(device, label)
+    if abs(current - percent) > 2:
+        raise RuntimeError(f"Không kéo được {label} tới {percent}% (đang {current}%).")
+    return current
+
+
+def confirm_dialog(device):
+    """Bấm "Lưu lại" của hộp thoại thanh trượt (không phải nút Lưu của form phía sau)."""
+    buttons = [n for n in device.nodes() if n.get("clickable") == "true"
+               and n.get("content-desc", "").strip() == "Lưu lại" and not identified("alarm-save")(n)]
+    if not buttons:
+        raise RuntimeError("Không thấy nút Lưu lại của hộp thoại.")
+    device.tap(min(buttons, key=lambda n: int(re.findall(r"\d+", n["bounds"])[1])))
+    time.sleep(0.6)
+
+
+def choose_action(device, action):
+    """Chọn ``action`` trong sheet đang mở; lựa chọn có thanh trượt thì kéo tới giá trị rồi Lưu lại.
+    Trả về nhãn sẽ hiện trên danh sách/màn sửa, vd "bật" hoặc "độ sáng 38%"."""
+    option, values = parse_action(action)
+    picked = sheet_option(device, option)
+    if picked not in SLIDER_OPTIONS:
+        return picked
+    if not values:
+        raise RuntimeError(f"'{action}' cần giá trị %, vd \"độ sáng 40%\".")
+    shown = {label: set_slider(device, label, values[label]) for label in SLIDER_OPTIONS[picked] if label in values}
+    confirm_dialog(device)
+    return " ".join(f"{label.casefold()} {value}%" for label, value in shown.items())
+
+
 def sheet_option(device, label):
     """Bấm lựa chọn có nhãn đúng `label` trong action sheet đang mở (ActionSheetCustom)."""
     wanted = label.casefold()
@@ -1048,14 +1162,14 @@ def sheet_option(device, label):
         nodes = [row for row in tree.iter("node") if row.get("package") == PACKAGE]
         # Hàng của sheet: action-sheet-option-<i>, hoặc testID riêng mà RegimesAlarm gắn cho một số
         # lựa chọn (alarm-action-on/off). "alarm-action" (ô Hành động của form) không phải hàng sheet.
-        rows = [row for row in nodes if any(i.startswith("action-sheet-option-")
+        rows = [row for row in nodes if any(i.startswith(("action-sheet-option-", "bottom-sheet-option-"))
                                             or (i.startswith("alarm-action-") and i != "alarm-action") for i in ids(row))]
         if not rows:
             # APK không có testID: lấy các hàng bấm được trong khối sheet chứa tiêu đề
             # "Chọn hành động" (không lấy công tắc "Chạy hẹn giờ sau khi thiết bị online"
             # của form phía sau sheet).
             parent = {child: node for node in tree.iter() for child in node}
-            node = next((row for row in nodes if row.get("text", "").strip().casefold() == "chọn hành động"), None)
+            node = next((row for row in nodes if row.get("text", "").strip().casefold() in SHEET_TITLES), None)
             while node is not None:
                 clickable = [row for row in node.iter("node") if row.get("clickable") == "true"]
                 if len(clickable) >= 2:
@@ -1104,8 +1218,7 @@ def run_timer(device, workflow, name, existing_time, new_time, action, storage):
             raise RuntimeError("Mở màn hình có thẻ Test ID của đúng thiết bị trước khi chạy.")
         if card[2] == "offline" and storage == "thiết bị":
             raise RuntimeError("OFFLINE: không thể xác minh lưu trực tiếp lên thiết bị.")
-        device.hold(card[0])
-        device.tap(device.scroll_to("mục Hẹn giờ", identified("device-timers")))
+        device.tap(detail_item(device, card[0], "mục Hẹn giờ", identified("device-timers")))
     element("alarm-add")
     if not timer_list_matches(device.tree(), name):
         raise RuntimeError("Chưa xác minh được danh sách hẹn giờ thuộc đúng thiết bị.")
@@ -1151,14 +1264,18 @@ def run_timer(device, workflow, name, existing_time, new_time, action, storage):
                 device.wait("giờ đã nhập", lambda node: identified("alarm-time")(node) and node.get("text") == new_time)
         if action:
             device.tap(device.scroll_to("mục Hành động", identified("alarm-action")))
-            action_id = "alarm-action-on" if action == "bật" else "alarm-action-off"
-            try:
-                device.wait(action_id, identified(action_id), timeout=3)
-                expected_action = option(action_id)
-            except RuntimeError:
-                # Các action sheet riêng theo loại (cầu thang, liên kết cảm biến, cổng...)
-                # trong RegimesAlarm.js không gắn testID cho lựa chọn: chọn theo nhãn.
-                expected_action = sheet_option(device, action)
+            if action in {"bật", "tắt"}:
+                action_id = "alarm-action-on" if action == "bật" else "alarm-action-off"
+                try:
+                    device.wait(action_id, identified(action_id), timeout=3)
+                    expected_action = option(action_id)
+                except RuntimeError:
+                    # Các action sheet riêng theo loại (cầu thang, liên kết cảm biến, DALI...)
+                    # trong RegimesAlarm.js không gắn testID cho lựa chọn: chọn theo nhãn.
+                    expected_action = sheet_option(device, action)
+            else:
+                # Hành động khác (vd DALI "độ sáng 40%", "Khoá trẻ em"): theo nhãn, có thanh trượt thì kéo.
+                expected_action = choose_action(device, action)
         if not expected_time:
             for node in device.nodes():
                 if identified("alarm-time")(node):

@@ -221,9 +221,8 @@ class Scenario:
         """Mở Chi tiết → Lịch sử của thiết bị, đọc rồi quay lại Trang chủ."""
         flows, device = self.flows, self.device
         node, _, _ = self.card(name)
-        device.hold(node)
-        entry = device.scroll_to("mục Lịch sử", lambda n: flows.identified("device-history")(n)
-                                 or flows.labeled("Lịch sử")(n))
+        entry = flows.detail_item(device, node, "mục Lịch sử", lambda n: flows.identified("device-history")(n)
+                                  or flows.labeled("Lịch sử")(n))
         device.tap(entry)
         device.wait("màn Lịch sử", lambda n: n.get("text", "").strip().casefold() == f"lịch sử {name}".casefold())
         entries = []
