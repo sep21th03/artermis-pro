@@ -6,6 +6,7 @@ dẹp), còn thao tác UI thật đã có test riêng của flow hẹn giờ/cô
 
 from __future__ import annotations
 
+import re
 import importlib
 import time
 
@@ -199,6 +200,63 @@ def test_timer_uses_mqtt_when_available(timer_run, capsys):
     assert "lệch +1.2s" in out and "theo MQTT" in out
 
 
+class AgentTimerFlows(Flows):
+    """Form không khớp Test ID → LLM tạo lịch; danh sách hẹn giờ giả để đối chiếu trước/sau."""
+
+    def __init__(self, clock, created_by_agent):
+        super().__init__(clock)
+        self.rows = {"alarm-row-server_old": ["07:00", "- Bật"]}  # lịch có sẵn, không được đụng
+        self.created_by_agent = created_by_agent
+
+    def run_timer(self, device, workflow, name, existing, new_time, action, storage):
+        if workflow.endswith("create_device_timer"):
+            raise RuntimeError("Không tìm thấy alarm-action-on")
+        return super().run_timer(device, workflow, name, existing, new_time, action, storage)
+
+    def open_timer_list(self, device, name):
+        self.calls.append(("open_list", name))
+
+    def timer_snapshot(self, device):
+        return dict(self.rows)
+
+    def delete_timer_rows(self, device, keys):
+        self.calls.append(("delete", tuple(keys)))
+        for key in keys:
+            self.rows.pop(key, None)
+        return list(keys)
+
+    def agent(self, goal):
+        self.calls.append(("agent", goal))
+        if "thêm một hẹn giờ" in goal:
+            hhmm = re.search(r"lúc (\d\d:\d\d)", goal).group(1)
+            self.rows.update(self.created_by_agent(hhmm))
+
+
+def test_agent_timer_extra_rows_are_removed_before_the_slot(timer_run, monkeypatch, capsys):
+    clock, _, device, history = timer_run
+    flows = AgentTimerFlows(clock, lambda hhmm: {"alarm-row-server_a": ["17:19", "- Bật"],
+                                                 "alarm-row-server_b": [hhmm, "- Bật"]})
+    monkeypatch.setattr(scenarios, "TIMER_AGENT_LEAD_S", 420)
+    history.append(_entry("bật", 1_796_120_460 + 3))  # mốc LLM 17:21 (sau 40s tạo thử + 420s)
+    scenarios.verify_timer_fire(flows, device, "bật", "Công tắc 8", agent=flows.agent)
+    out = capsys.readouterr().out
+    deletes = [call for call in flows.calls if call[0] == "delete"]
+    # Lịch thừa bị xoá ngay sau khi LLM lưu; lịch đúng giờ bị xoá khi dọn dẹp.
+    assert deletes[0] == ("delete", ("alarm-row-server_a",))
+    assert "tạo thừa 1 lịch" in out
+    assert set(flows.rows) == {"alarm-row-server_old"}
+    assert "trở về 1 lịch như trước" in out
+    assert not [c for c in flows.calls if c[0] == "agent" and "xoá" in c[1]]  # không cần LLM để xoá
+
+
+def test_agent_timer_without_the_requested_time_fails_and_cleans_up(timer_run, capsys):
+    clock, _, device, history = timer_run
+    flows = AgentTimerFlows(clock, lambda hhmm: {"alarm-row-server_x": ["09:09", "- Bật"]})
+    with pytest.raises(RuntimeError, match="không tạo được lịch lúc"):
+        scenarios.verify_timer_fire(flows, device, "bật", "Công tắc 8", agent=flows.agent)
+    assert set(flows.rows) == {"alarm-row-server_old"}
+
+
 # ── Ngữ cảnh ─────────────────────────────────────────────────────────────
 def test_scene_reaction_within_five_seconds(timer_run, capsys):
     clock, flows, device, history = timer_run
@@ -269,3 +327,52 @@ def test_device_from_api_reads_mesh_keys():
            "gateway_child_info": {"value": '{"netkey":"N","appkey":"K","device_addr":1784}'}}
     device = oracle.CloudDevice.from_api(raw, {"name": "Phòng", "home_name": "Nhà"})
     assert (device.name, device.mode, device.netkey, device.home_name) == ("Đèn", "mesh", "N", "Nhà")
+
+
+# ── Giải mã MQTT theo payload đo thật (02–03/12/2026) ───────────────────
+def _dev(root, index, count):
+    return oracle.CloudDevice("1", "x", "switch", "R", str(index), str(count), "t", "t/ok", root_type=root)
+
+
+@pytest.mark.parametrize(("root", "index", "count", "payload", "state"), [
+    # công tắc wifi v3 kênh 1/3
+    ("wswitch3v", 1, 3, {"wswitch3v": 0, "action": 1, "u": 1, "act_id": 0, "result": 1}, "bật"),
+    ("wswitch3v", 1, 3, {"wswitch3v": 0, "action": 2, "u": 1, "act_id": 0, "result": 1}, "tắt"),
+    ("wswitch3v", 2, 3, {"wswitch3v": 0, "action": 1, "u": 1}, None),        # lệnh của kênh khác
+    ("wswitch3v", 1, 3, {"wswitch3v": 0, "action": 1, "result": 0}, None),   # thiết bị từ chối
+    # bộ đa năng: đầu ra 2/9 điều khiển một kênh
+    ("iogateway", 2, 9, {"iogateway": 0, "action": 3, "act_id": 0, "result": 1}, "bật"),
+    ("iogateway", 2, 9, {"iogateway": 0, "action": 4, "act_id": 0, "result": 1}, "tắt"),
+    ("iogateway", 1, 9, {"iogateway": 0, "action": 3}, None),
+    # bộ đa năng: báo trạng thái mọi đầu ra / lệnh nhiều đầu ra (hẹn giờ, ngữ cảnh)
+    ("iogateway", 1, 9, {"iogateway": 15, "output": [1, 4, 6, 8, 10, 12, 14, 16]}, "bật"),
+    ("iogateway", 2, 9, {"iogateway": 15, "output": [1, 4, 6, 8, 10, 12, 14, 16]}, "tắt"),
+    ("iogateway", 3, 9, {"iogateway": 1, "actions": [5]}, "bật"),
+    ("iogateway", 4, 9, {"iogateway": 1, "actions": [5]}, None),
+    # cảm biến của bộ đa năng không phải trạng thái bật/tắt
+    ("iogateway", 2, 9, {"iogateway": 48, "u": 0, "id": 2, "value": 599}, None),
+])
+def test_switch_action_codes_are_decoded_per_channel(root, index, count, payload, state):
+    assert oracle.payload_state(payload, _dev(root, index, count)) == state
+
+
+def test_timer_falls_back_to_history_when_mqtt_cannot_decode(timer_run, capsys):
+    clock, flows, device, history = timer_run
+    target = oracle.CloudDevice("1", "Công tắc 8", "switch", "R", "1", "1", "u/1/R/1", "u/1/R/1/ok")
+
+    class Recorder:
+        devices = [target]
+
+        def first_state(self, device, state, since):
+            return None
+
+        def wait_state(self, device, state, since, until):
+            return None
+
+        def offline_during(self, a, b):
+            return False
+
+    history.append(_entry("bật", SLOT + 3))
+    scenarios.verify_timer_fire(flows, device, "bật", "Công tắc 8", oracle=Recorder())
+    out = capsys.readouterr().out
+    assert "đối chiếu Lịch sử" in out and "lệch +3.0s" in out and "theo Lịch sử thiết bị" in out

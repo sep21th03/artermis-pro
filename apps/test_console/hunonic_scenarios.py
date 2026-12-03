@@ -269,8 +269,55 @@ def _leave_to_list(flows, device) -> None:
     for _ in range(4):
         if any(map(flows.identified("home-tab"), device.nodes())):
             return
+        if hasattr(flows, "app_in_foreground") and not flows.app_in_foreground(device):
+            return  # app đã thoát: Back thêm cũng vô ích; select_tab sẽ mở lại app
         device.run("shell", "input", "keyevent", "4")
         time.sleep(0.5)
+
+
+def _timer_list(run, flows, device, name: str) -> dict:
+    """Mở danh sách Hẹn giờ của ``name`` và chụp lại mọi lịch đang có."""
+    _leave_to_list(flows, device)
+    run.card(name)
+    flows.open_timer_list(device, name)
+    return flows.timer_snapshot(device)
+
+
+def _new_timers(before: dict, after: dict) -> dict:
+    return {key: labels for key, labels in after.items() if key not in before}
+
+
+def _keep_one_new_timer(run, flows, device, name: str, before: dict, hhmm: str) -> None:
+    new = _new_timers(before, _timer_list(run, flows, device, name))
+    at_slot = [key for key, labels in new.items() if hhmm in labels]
+    if not at_slot:
+        _leave_to_list(flows, device)
+        raise RuntimeError(f"LLM không tạo được lịch lúc {hhmm} (lịch mới: "
+                           f"{', '.join(' '.join(v[:2]) for v in new.values()) or 'không có'}).")
+    extra = [key for key in new if key != at_slot[0]]
+    if extra:
+        flows.delete_timer_rows(device, extra)
+        say(f"⚠ LLM tạo thừa {len(extra)} lịch; đã xoá bằng Test ID trước mốc, giữ {at_slot[0]}.")
+    say(f"✔ đúng một lịch mới lúc {hhmm} ({at_slot[0]}).")
+    _leave_to_list(flows, device)
+
+
+def _cleanup_new_timers(run, flows, device, name: str, before: dict, hhmm: str, agent) -> None:
+    """Xoá mọi lịch xuất hiện sau khi giao LLM (so danh sách trước/sau), không đụng lịch cũ."""
+    try:
+        new = _new_timers(before, _timer_list(run, flows, device, name))
+        if new:
+            flows.delete_timer_rows(device, list(new))
+        say(f"Dọn dẹp: đã xoá {len(new)} lịch phát sinh; danh sách hẹn giờ trở về {len(before)} lịch như trước.")
+        return
+    except RuntimeError as error:
+        say(f"⚠ Dọn dẹp bằng Test ID chưa được ({error}); giao LLM xoá lịch {hhmm}.")
+    try:
+        _leave_to_list(flows, device)
+        agent(f'Vào chi tiết thiết bị "{name}", mở Hẹn giờ, xoá hẹn giờ lúc {hhmm}. Không xoá hẹn giờ khác.')
+        say("Dọn dẹp: LLM đã xoá hẹn giờ vừa tạo (chưa đối chiếu được danh sách).")
+    except RuntimeError as error:
+        say(f"⚠ Dọn dẹp: chưa xoá được hẹn giờ {hhmm} ({error}). Xoá tay nếu còn.")
 
 
 def verify_timer_fire(flows, device, action: str, name: str, storage: str = "", oracle=None,
@@ -297,13 +344,18 @@ def verify_timer_fire(flows, device, action: str, name: str, storage: str = "", 
             if agent is None:
                 raise
             say(f"Form hẹn giờ của {name} không khớp bộ thực thi Test ID ({error}); giao việc tạo cho LLM.")
+            before_agent = _timer_list(run, flows, device, name)
+            say(f"Danh sách hẹn giờ trước khi giao LLM: {len(before_agent)} lịch.")
             _leave_to_list(flows, device)
             slot, hhmm = run.clock.next_slot(TIMER_AGENT_LEAD_S)
             say(f"Mốc mới cho LLM: {hhmm} ({clock_text(slot)}).")
+            created, by_agent = "agent", True
             agent(f'Vào chi tiết thiết bị "{name}", mở Hẹn giờ, thêm một hẹn giờ lúc {hhmm} với hành động '
                   f'{action} (nếu thiết bị có nhiều đầu ra thì chọn tất cả đầu ra){where}, rồi Lưu lại. '
                   "Không tạo thêm hẹn giờ nào khác.")
-            created, by_agent = "agent", True
+            # LLM có thể lưu thừa (vd bấm Lưu hai lần): giữ đúng một lịch mới lúc hhmm, xoá phần thừa
+            # ngay để lịch thừa không chạy trước mốc làm sai phép đo.
+            _keep_one_new_timer(run, flows, device, name, before_agent, hhmm)
         margin = slot - run.clock.now()
         if margin < 15:
             raise RuntimeError(f"Tạo hẹn giờ mất {run.clock.now() - created_at:.0f}s, chỉ còn {margin:.0f}s tới mốc; "
@@ -317,11 +369,7 @@ def verify_timer_fire(flows, device, action: str, name: str, storage: str = "", 
             run.wait_until(slot + TIMER_TOLERANCE_S + 5, f"mốc {hhmm} + {TIMER_TOLERANCE_S:.0f}s")
     finally:
         if created and by_agent:
-            try:
-                agent(f'Vào chi tiết thiết bị "{name}", mở Hẹn giờ, xoá hẹn giờ lúc {hhmm}. Không xoá hẹn giờ khác.')
-                say("Dọn dẹp: LLM đã xoá hẹn giờ vừa tạo.")
-            except RuntimeError as error:
-                say(f"⚠ Dọn dẹp: chưa xoá được hẹn giờ {hhmm} ({error}). Xoá tay nếu còn.")
+            _cleanup_new_timers(run, flows, device, name, before_agent, hhmm, agent)
         elif created:
             try:
                 flows.run_timer(device, "timer.delete_device_timer", name, hhmm, "", "", "")
@@ -334,12 +382,12 @@ def verify_timer_fire(flows, device, action: str, name: str, storage: str = "", 
     target = run.oracle_device(name)
     if target is not None:
         event = oracle.first_state(target, action, created_at - run.clock.offset)
-        if event is None:
-            gap = " (MQTT có lúc mất kết nối)" if oracle.offline_during(created_at - run.clock.offset, time.time()) else ""
-            raise RuntimeError(f"MQTT không thấy {name} chuyển sang {action} sau khi tạo hẹn giờ{gap}.")
-        deviation = event.t + run.clock.offset - slot
-        _judge(f"hẹn giờ {action} {name} lúc {hhmm}", deviation, TIMER_TOLERANCE_S, "MQTT")
-        return
+        if event is not None:
+            deviation = event.t + run.clock.offset - slot
+            _judge(f"hẹn giờ {action} {name} lúc {hhmm}", deviation, TIMER_TOLERANCE_S, "MQTT")
+            return
+        gap = " (MQTT có lúc mất kết nối)" if oracle.offline_during(created_at - run.clock.offset, time.time()) else ""
+        say(f"⚠ MQTT không thấy {name} chuyển sang {action}{gap}; đối chiếu Lịch sử thiết bị.")
 
     entry = run.first_history(name, action, created_at - 2)
     if entry is None:
@@ -409,10 +457,11 @@ def _judge_reaction(run: Scenario, target: str, action: str, since: float, label
     device = run.oracle_device(target)
     if device is not None:
         event = run.oracle.first_state(device, action, since - run.clock.offset - 1)
-        if event is None:
-            raise RuntimeError(f"MQTT không thấy {target} chuyển {action} sau khi kích hoạt.")
-        _judge(label, event.t + run.clock.offset - since, SCENE_TOLERANCE_S, "MQTT")
-        return
+        if event is not None:
+            _judge(label, event.t + run.clock.offset - since, SCENE_TOLERANCE_S, "MQTT")
+            return
+        # Loại thiết bị có định dạng MQTT chưa giải mã được: Lịch sử vẫn đo được.
+        say(f"⚠ MQTT không thấy {target} chuyển {action}; đối chiếu Lịch sử thiết bị.")
     entry = run.first_history(target, action, since - 1)
     if entry is None:
         raise RuntimeError(f"Lịch sử không có lần {target} chuyển {action} sau khi kích hoạt: ngữ cảnh không chạy.")

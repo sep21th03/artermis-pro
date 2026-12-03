@@ -271,6 +271,13 @@ def parse_timer_fields(workflow, text):
     return name, *(values.get(key, "") for key in ("lịch", "giờ", "hành động", "nơi lưu"))
 
 
+def app_in_foreground(device):
+    # "dumpsys window windows" in rỗng trên Android 14 (SM-A066B); "dumpsys window" có mCurrentFocus.
+    focus = device.run("shell", "dumpsys", "window")
+    line = next((l for l in focus.splitlines() if "mCurrentFocus" in l or "mFocusedApp" in l), "")
+    return PACKAGE in line or not line  # không đọc được thì coi như đang mở, giữ hành vi cũ
+
+
 def select_tab(device, test_id):
     match = identified(test_id)
     node = None
@@ -279,6 +286,11 @@ def select_tab(device, test_id):
             node = device.wait("tab được yêu cầu", match, timeout=3)
             break
         except RuntimeError:
+            if not app_in_foreground(device):
+                # App đã thoát (về launcher) hoặc bị app khác che: mở lại, Back không giúp được.
+                device.run("shell", "am", "start", "-n", f"{PACKAGE}/.MainActivity")
+                time.sleep(3)
+                continue
             # Đang ở màn con (chi tiết phòng/thiết bị, form...) không có thanh tab: lùi lại.
             device.run("shell", "input", "keyevent", "4")
             time.sleep(0.8)
@@ -887,6 +899,63 @@ def alarm_rows(device):
         )
         rows[resource] = (row.attrib, labels)
     return rows
+
+
+def open_timer_list(device, name):
+    """Từ màn có thẻ của ``name`` (hoặc đang ở danh sách hẹn giờ của nó) → danh sách Hẹn giờ."""
+    tree = device.tree()
+    if timer_list_matches(tree, name):
+        return
+    card = switch_card(tree, name)
+    if not card:
+        raise RuntimeError(f"Không thấy thẻ {name} để mở Hẹn giờ.")
+    device.hold(card[0])
+    device.tap(device.scroll_to("mục Hẹn giờ", identified("device-timers")))
+    device.wait("alarm-add", identified("alarm-add"))
+    if not timer_list_matches(device.tree(), name):
+        raise RuntimeError(f"Danh sách hẹn giờ đang mở không phải của {name}.")
+
+
+def timer_snapshot(device, swipes=5):
+    """Mọi lịch trên danh sách Hẹn giờ đang mở: {khoá hàng: nhãn}, cuộn tới hết rồi về đầu."""
+    width, height = map(int, re.search(r"(\d+)x(\d+)", device.run("shell", "wm", "size").splitlines()[-1]).groups())
+    found = {}
+    time.sleep(0.8)  # danh sách hiện dần sau khi nút Thêm đã có
+    for _ in range(swipes):
+        rows = alarm_rows(device)
+        new = set(rows) - set(found)
+        found.update({key: labels for key, (_, labels) in rows.items()})
+        if not new:
+            break
+        device.run("shell", "input", "swipe", str(width // 2), str(height * 3 // 4), str(width // 2), str(height // 3), "300")
+    if len(found) > len(alarm_rows(device)):
+        scroll_to_top(device)
+    return found
+
+
+def delete_timer_rows(device, keys):
+    """Xoá từng lịch theo khoá hàng (alarm-row-...) trên danh sách đang mở. Trả về khoá đã xoá."""
+    deleted = []
+    for key in keys:
+        node = None
+        for _ in range(2):
+            try:
+                node = device.scroll_to(f"lịch {key}", identified(key))
+                break
+            except RuntimeError:
+                scroll_to_top(device)
+        if node is None:
+            continue  # không còn trên danh sách
+        device.tap(node)
+        device.tap(device.wait("alarm-delete", identified("alarm-delete")))
+        device.tap(device.wait("alarm-delete-dialog-confirm", identified("alarm-delete-dialog-confirm")))
+        device.wait("alarm-add", identified("alarm-add"))
+        deleted.append(key)
+    time.sleep(0.8)
+    remaining = set(keys) & set(timer_snapshot(device))
+    if remaining:
+        raise RuntimeError(f"Còn {len(remaining)} lịch chưa xoá được: {', '.join(sorted(remaining))}.")
+    return deleted
 
 
 def run_press_scene(device, name, action, target):

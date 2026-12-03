@@ -370,6 +370,13 @@ def payload_state(data: Any, device: CloudDevice) -> str | None:
     # {"<root_type>": 0, "action": mã} với mã = index_in_root*2, trừ 1 nếu bật.
     # Đo trên wswitch3v kênh 1 (02/12/2026): bật → action 1, tắt → action 2, phản hồi có "result": 1.
     root = getattr(device, "root_type", "")
+    # Bộ đa năng (iogateway): lệnh nhiều đầu ra {"<root>":1,"actions":[mã...]} (hẹn giờ/ngữ cảnh,
+    # IoGatewayModuleCmd.controlMultiOutput) và báo trạng thái {"<root>":15,"output":[mã...]};
+    # mỗi mã theo cùng quy tắc kênh*2 (-1 nếu bật). Đo 03/12/2026: đầu ra 1 bật → output[0]=1.
+    codes = data.get("actions") if str(data.get(root)) == "1" else data.get("output") if str(data.get(root)) == "15" else None
+    if root and isinstance(codes, list) and channel is None:
+        mine = [c for c in codes if isinstance(c, int) and c >= 1 and str((c + 1) // 2) == str(device.index_in_root or "1")]
+        return (_ON if mine[0] % 2 else _OFF) if mine else None
     if root and str(data.get(root)) == "0" and isinstance(data.get("action"), int) and channel is None:
         code = data["action"]
         if code < 1 or str(data.get("result", 1)) == "0":
