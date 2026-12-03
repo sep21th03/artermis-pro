@@ -46,6 +46,12 @@ def _clean(text: str) -> str:
     return " ".join(str(text or "").split())
 
 
+def _glyph(text: str) -> bool:
+    """Chuỗi chỉ gồm ký tự icon (vùng Private Use), không phải chữ."""
+    t = str(text).strip()
+    return bool(t) and all(0xE000 <= ord(c) <= 0xF8FF or ord(c) >= 0xF0000 for c in t)
+
+
 def _box(attrib: dict) -> tuple[int, int, int, int]:
     return tuple(map(int, re.findall(r"\d+", attrib.get("bounds", "[0,0][0,0]"))))  # type: ignore[return-value]
 
@@ -125,12 +131,54 @@ class NeoLink:
                 return
             time.sleep(0.6)
 
+    @staticmethod
+    def button_label(button) -> str:
+        return f"Nút {next(k for k, v in BUTTONS.items() if v == button_index(button))}"
+
+    def _button_row(self, label: str):
+        return lambda n: _clean(n.get("content-desc", "")).startswith(label + " ,") and n.get("clickable") == "true"
+
+    def open_detail(self, neo_card: dict) -> None:
+        """Giữ thẻ NEO → màn "Chi tiết thiết bị" (qua nút cài đặt vì giữ thẻ mở màn điều khiển)."""
+        self.flows.detail_item(self.device, neo_card, "Nút mặt trời", self._button_row("Nút mặt trời"))
+        self.device.wait("Chi tiết thiết bị", lambda n: _clean(n.get("text", "")) == "Chi tiết thiết bị")
+
+    def goto_button(self, button) -> str:
+        """Từ màn Chi tiết NEO → màn liên kết của nút (cuộn tới nếu nút ở cuối, đóng hướng dẫn)."""
+        label = self.button_label(button)
+        row = self.device.scroll_to(label, self._button_row(label))
+        self.device.tap(row)
+        time.sleep(1.2)
+        self._dismiss_guide()
+        self.device.wait("màn liên kết nút", lambda n: _clean(n.get("text", "")) == label)
+        return label
+
+    def back_to_detail(self) -> None:
+        self.device.run("shell", "input", "keyevent", "4")
+        self.device.wait("Chi tiết thiết bị", lambda n: _clean(n.get("text", "")) == "Chi tiết thiết bị")
+
+    def button_subtext(self, button) -> str:
+        """Phần giữa content-desc của hàng nút trên màn Chi tiết: các kiểu nhấn đang có liên kết,
+        hoặc "Chưa chọn hành động" (app chỉ ghi kiểu nhấn, không ghi tên thiết bị ở màn này)."""
+        label = self.button_label(button)
+        node = self.device.scroll_to(label, self._button_row(label))
+        parts = [p.strip() for p in _clean(node.get("content-desc", "")).split(",")]
+        middle = [p for p in parts[1:] if p and not _glyph(p)]
+        return ", ".join(middle)
+
+    def read_presses(self) -> dict[str, list[tuple[str, str]]]:
+        """{kiểu nhấn: [(tên, trạng thái)]} cho cả 3 tab của màn nút đang mở."""
+        out: dict[str, list[tuple[str, str]]] = {}
+        for press in PRESSES:
+            self.select_press(press)
+            time.sleep(0.4)
+            out[press] = [(r.name, r.state) for r in self.rows()]
+        return out
+
     def open_button(self, neo_card: dict, button) -> None:
         """Từ thẻ NEO (đang thấy) → màn liên kết của nút."""
-        label = f"Nút {next(k for k, v in BUTTONS.items() if v == button_index(button))}"
-        row = self.flows.detail_item(self.device, neo_card, label,
-                                     lambda n: _clean(n.get("content-desc", "")).startswith(label + " ,")
-                                     and n.get("clickable") == "true")
+        label = self.button_label(button)
+        row = self.flows.detail_item(self.device, neo_card, label, self._button_row(label))
         self.device.tap(row)
         time.sleep(1.2)
         self._dismiss_guide()

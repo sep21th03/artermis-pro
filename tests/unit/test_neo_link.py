@@ -87,3 +87,17 @@ def test_mesh_state_report_after_a_real_neo_press_is_decoded(channel, addr, stat
     device = oracle.CloudDevice("1", "lux2", "switch", "R", channel, "2", "t", "t/ok",
                                 root_type="GACHwswitch", device_addr=addr)
     assert oracle.payload_state(report, device) == state
+
+
+def test_verify_neo_validation():
+    import hunonic_program as program
+    ok = {"op": "verify_neo", "neo": "N", "expect": [
+        {"button": "mặt trời", "press": "nhấn giữ", "links": [{"device": "A", "state": "đảo trạng thái"}]}]}
+    assert not program.validation_errors({"steps": [ok]})
+    bad = program.validation_errors({"steps": [
+        {"op": "verify_neo", "neo": "N", "expect": []},
+        {"op": "verify_neo", "neo": "N", "expect": [{"button": "sao hoả", "links": [{"device": "A", "state": "bật"}]}]},
+        {"op": "verify_neo", "neo": "N", "expect": [{"button": 1, "links": [{"device": "A", "state": "lưng chừng"}]}]},
+    ]})
+    text = " | ".join(bad)
+    assert "expect phải là danh sách" in text and "sao hoả" in text and "'lưng chừng'" in text

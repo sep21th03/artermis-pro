@@ -46,6 +46,7 @@ OPS: dict[str, tuple[set[str], set[str]]] = {
     "find_devices": ({"as", "where"}, set()),
     "link_neo": ({"neo", "button", "links"}, {"press", "keep_others"}),
     "unlink_neo": ({"neo", "button"}, {"press"}),
+    "verify_neo": ({"neo", "expect"}, set()),
     "set_power": ({"device", "state"}, set()),
     "expect_state": ({"device", "state"}, set()),
     "open": ({"workflow"}, {"args"}),
@@ -62,7 +63,7 @@ DEVICE_FIELDS = {"device", "trigger", "neo"}
 WHERE_KEYS = {"kind", "type", "connectivity", "name", "name_contains", "root_type", "capability", "online"}
 #: Bước tự đo kết quả bằng nguồn tất định (Lịch sử / MQTT / cây UI).
 VERIFYING_OPS = {"expect_state", "verify_timer_fire", "verify_scene_press", "verify_reaction", "create_scene_auto",
-                 "delete_scene_auto", "link_neo", "unlink_neo"}
+                 "delete_scene_auto", "link_neo", "unlink_neo", "verify_neo"}
 #: Phần tử của conditions/actions trong create_scene_auto.
 SCENE_PART_KEYS = {"as", "device", "where", "state", "not", "outputs"}
 
@@ -404,6 +405,8 @@ def validation_errors(program: Any) -> list[str]:
                         declared.add(str(item["as"]).lstrip("$"))
         if step["op"] in {"link_neo", "unlink_neo"}:
             errors += _neo_errors(step, where, declared)
+        if step["op"] == "verify_neo":
+            errors += _neo_verify_errors(step, where, declared)
         for key, value in step.items():
             for var in _VAR.findall(value if isinstance(value, str) else ""):
                 if var not in declared:
@@ -440,6 +443,39 @@ def _neo_errors(step: dict, where: str, declared: set[str]) -> list[str]:
             except neo.NeoError as error:
                 errors.append(f"{label}: {error}")
             for var in _VAR.findall(str(item["device"])):
+                if var not in declared:
+                    errors.append(f"{label}: biến ${var} dùng trước khi khai báo")
+    return errors
+
+
+def _neo_verify_errors(step: dict, where: str, declared: set[str]) -> list[str]:
+    neo, errors = _neo_module(), []
+    expect = step.get("expect")
+    if not isinstance(expect, list) or not expect:
+        return [f"{where}: expect phải là danh sách {{button, press?, links}} khác rỗng"]
+    for number, item in enumerate(expect, 1):
+        label = f"{where}.expect[{number}]"
+        if not isinstance(item, dict) or set(item) - {"button", "press", "links"}:
+            errors.append(f"{label}: chỉ nhận button, press, links")
+            continue
+        try:
+            neo.button_index(item.get("button"))
+            neo.press_name(item.get("press"))
+        except neo.NeoError as error:
+            errors.append(f"{label}: {error}")
+        links = item.get("links")
+        if not isinstance(links, list) or not links:
+            errors.append(f"{label}: links phải là danh sách {{device, state}} khác rỗng")
+            continue
+        for link in links:
+            if not isinstance(link, dict) or set(link) - {"device", "state"} or not link.get("device"):
+                errors.append(f"{label}: mỗi link cần {{device, state}}")
+                continue
+            try:
+                neo.state_name(link.get("state", "bật"))
+            except neo.NeoError as error:
+                errors.append(f"{label}: {error}")
+            for var in _VAR.findall(str(link["device"])):
                 if var not in declared:
                     errors.append(f"{label}: biến ${var} dùng trước khi khai báo")
     return errors
@@ -523,6 +559,7 @@ Các op (giá trị "device"/"trigger" là tên thiết bị đúng như tester 
 - pick_device {as, where, not?, all?}: chọn thiết bị thật trong nhà đang mở và gán vào biến $as. Dùng khi tester mô tả loại thiết bị thay vì tên. all: true khi tester nói "tất cả/hết các" (biến là danh sách; set_power/expect_state/verify_* lặp qua từng thiết bị). where: kind (id nhóm bên dưới), type (từ chỉ loại thiết bị như tên trong danh mục: "ổ cắm", "aptomat", "cảm biến cửa", "rèm", "công tắc cầu thang"), connectivity (wifi|lan|rf|sim|ble|ir; "mesh"/"LAN"/"qua bộ trung tâm" = lan), capability (timer|manual|auto_condition|auto_action|scheduled — vai trò thiết bị phải đảm nhận), name, name_contains, root_type, online (true khi hỏi thiết bị đang online/đang kết nối, false khi hỏi thiết bị mất kết nối; không nói thì bỏ qua). not: các biến không được trùng.
 - link_neo {neo, button, press?, links, keep_others?}: liên kết nút của công tắc ngữ cảnh NEO R6 (root_type scenario_sw6, "Công tắc ngữ cảnh") với công tắc mesh, rồi xác minh trên server. button: mặt trời|mặt trăng|ngôi sao|vuông|tam giác|lục giác (hoặc 1–6); press: nhấn 1 lần (mặc định)|nhấn 2 lần|nhấn giữ; links: [{device, state: bật|tắt|đảo trạng thái}]. Mặc định thay toàn bộ liên kết của nút đó; keep_others: true để giữ liên kết cũ.
 - unlink_neo {neo, button, press?}: gỡ mọi liên kết của nút đó, xác minh trên server.
+- verify_neo {neo, expect}: thoát hẳn rồi vào lại Chi tiết NEO, đọc lại từng nút trên UI + đối chiếu server để chắc liên kết không mất, không nhảy nút, đúng thiết bị đúng trạng thái. expect: [{button, press?, links:[{device, state}]}] liệt kê mọi liên kết mong đợi. Dùng khi tester nói "thoát ra vào lại / mở lại xem còn đúng không / không bị mất hay nhảy nút". Thường đặt sau các link_neo.
   NEO và công tắc mesh không có tên thì pick_device: NEO = {"root_type": "scenario_sw6"}; công tắc mesh LUÔN = {"kind": "isDeviceSwitchLan"} với not: ["neo"] (cần nhiều công tắc thì pick nhiều biến, mỗi cái thêm not các biến trước). Test liên kết thường gồm: liên kết → (tuỳ prompt) kiểm tra → gỡ liên kết để dọn.
 - set_power {device, state}: bật/tắt thiết bị qua thẻ.
 - expect_state {device, state}: kiểm tra trạng thái hiện tại.
@@ -1047,7 +1084,7 @@ class Runner:
         cloud_neo = next(iter(self._cloud_index().get(_fold(neo_name), [])), None)
         if cloud_neo is None or not cloud_neo.device_addr:
             raise ProgramError(f"Không tra được địa chỉ mesh của {neo_name} qua API (cần để kiểm chứng trên server).")
-        btn = neo.btn_code(step["button"], step.get("press"))
+        btn = neo.btn_code(step["button"], step.get("press")) if step.get("button") else 0
         scenario = self._scenario().Scenario(self.flows, self.device)
         self.flows.home_top(self.device)
         found: dict = {}
@@ -1125,6 +1162,66 @@ class Runner:
 
     def op_unlink_neo(self, step):
         self._neo_run(step, {})
+
+    def op_verify_neo(self, step):
+        """Thoát hẳn rồi vào lại: đọc lại từng nút trên UI và đối chiếu neoLinks trên server,
+        để chắc liên kết không mất, không nhảy nút, đúng thiết bị · đúng trạng thái."""
+        neo, neo_name, cloud_neo, _btn, card, cloud = self._neo_context(step)
+        house = getattr(self, "house", "") or cloud_neo.home_name
+
+        # Gom kỳ vọng theo nút → kiểu nhấn → {tên (gấp dấu): trạng thái}; và map server theo thiết bị.
+        by_button: dict[int, dict[str, dict[str, str]]] = {}
+        server_expect: dict[str, dict[int, int]] = {}
+        for item in step["expect"]:
+            bi = neo.button_index(item["button"])
+            press = neo.press_name(item.get("press"))
+            want = {name: neo.state_name(link.get("state", "bật"))
+                    for link in item["links"] for name in [self.name(link["device"])]}
+            by_button.setdefault(bi, {})[press] = {_fold(n): s for n, s in want.items()}
+            for name, state in want.items():
+                server_expect.setdefault(_fold(name), {})[neo.btn_code(bi, press)] = neo.STATES[state]
+        name_of = {_fold(self.name(link["device"])): self.name(link["device"])
+                   for item in step["expect"] for link in item["links"]}
+
+        ui = neo.NeoLink(self.flows, self.device, say)
+        self.flows.home_top(self.device)
+        problems: list[str] = []
+        try:
+            ui.open_detail(card[0])
+            for bi, presses in sorted(by_button.items()):
+                ui.goto_button(bi)
+                got = ui.read_presses()  # {kiểu nhấn: [(tên, trạng thái)]}
+                for press in neo.PRESSES:
+                    want = presses.get(press, {})
+                    actual = {_fold(n): s for n, s in got.get(press, [])}
+                    if actual != want:
+                        problems.append(f"UI {neo.NeoLink.button_label(bi)} · {press}: thấy "
+                                        f"{actual or 'trống'}, cần {want or 'trống'}")
+                ui.back_to_detail()
+        finally:
+            ui.leave()
+
+        server = neo.server_links(cloud, house, cloud_neo.device_addr)
+        reverse = {v: k for k, v in neo.STATES.items()}
+        for folded, buttons in server_expect.items():
+            actual = {int(b): int(v) for b, v in server.get(name_of[folded], {}).items()}
+            if actual != buttons:
+                show = lambda m: ", ".join(f"nút/btn {b}={reverse.get(v, v)}" for b, v in sorted(m.items())) or "không có"  # noqa: E731
+                problems.append(f"server {name_of[folded]}: thấy {show(actual)}; cần {show(buttons)}")
+        extra = {name: bs for name, bs in server.items()
+                 if _fold(name) not in server_expect and any(b in {neo.btn_code(bi, p) for bi, ps in by_button.items() for p in ps}
+                                                             for b in map(int, bs))}
+        for name, bs in extra.items():
+            problems.append(f"server: {name} còn liên kết lạ ở nút đang kiểm tra ({sorted(map(int, bs))})")
+
+        if problems:
+            raise RuntimeError("Liên kết NEO sai sau khi vào lại: " + " | ".join(problems))
+        summary = "; ".join(
+            f"{neo.NeoLink.button_label(bi)} · {press} → "
+            + ", ".join(f"{name_of[f]}={s}" for f, s in want.items())
+            for bi, presses in sorted(by_button.items()) for press, want in presses.items())
+        self.verified.append(f"{neo_name}: vào lại vẫn đúng ({summary})")
+        say(f"✔ Vào lại NEO {neo_name}: UI và server khớp — {summary}.")
 
     def op_set_power(self, step):
         scenarios = self._scenario()
