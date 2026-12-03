@@ -65,3 +65,16 @@ def test_battery_percent_is_not_taken_as_the_card_name():
     card = ET.fromstring('<node resource-id="device-card-1" package="p"><node text="100%"/>'
                          '<node text="Công tắc ngữ cảnh"/></node>')
     assert program.card_info(card, "p")["name"] == "Công tắc ngữ cảnh"
+
+
+def test_fake_mqtt_is_only_allowed_for_listed_test_houses(monkeypatch):
+    import hunonic_oracle as oracle
+    monkeypatch.setattr(oracle, "_dotenv", lambda: {})
+    monkeypatch.delenv("HUNONIC_FAKE_MQTT_ALLOW", raising=False)
+    assert not oracle.fake_allowed("0999", "Mesh 1")
+    monkeypatch.setenv("HUNONIC_FAKE_MQTT_ALLOW", "0999:Mesh 1, 0972842548:Dled")
+    assert oracle.fake_allowed("0999", "mesh 1") and oracle.fake_allowed("0972842548", "Dled")
+    assert not oracle.fake_allowed("0999", "Mesh huy") and not oracle.fake_allowed("0123", "Mesh 1")
+    device = oracle.CloudDevice("1", "N", "remote", "R", "1", "1", "u/1/x", "u/1/x/ok", home_name="Nhà khách")
+    with pytest.raises(oracle.FakeNotAllowed):
+        oracle.fake_publish(oracle.OracleConfig.from_env("0999"), device, "u/1/x/ok", {"gateway": 410})

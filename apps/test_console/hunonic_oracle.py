@@ -589,6 +589,63 @@ def phone_clock_offset(run) -> float:
     return min(samples)[1]
 
 
+# ── Giả lập bản tin (chỉ nhà test được phép) ─────────────────────────────
+class FakeNotAllowed(OracleError):
+    pass
+
+
+def fake_allowed(customer: str, home: str) -> bool:
+    """``HUNONIC_FAKE_MQTT_ALLOW`` (env hoặc .env): "0999:Mesh 1,0972842548:Dled" — chỉ các cặp
+    tài khoản:nhà này mới được gửi bản tin giả lên broker thật. Không đặt = không cho gửi."""
+    raw = os.getenv("HUNONIC_FAKE_MQTT_ALLOW") or _dotenv().get("HUNONIC_FAKE_MQTT_ALLOW", "")
+    pairs = {tuple(part.strip().casefold() for part in item.split(":", 1))
+             for item in raw.split(",") if ":" in item}
+    return (normalize_phone(customer) if "@" not in customer else customer.casefold(), home.strip().casefold()) in {
+        (normalize_phone(a) if "@" not in a else a, b) for a, b in pairs}
+
+
+def fake_publish(config: OracleConfig, device: CloudDevice, topic: str, payload: dict | str,
+                 log=print, timeout: float = 10) -> str:
+    """Mã hoá ``payload`` theo kênh của ``device`` (mesh: netkey/appkey của mạng) rồi publish lên
+    ``topic``. Trả về base64 đã gửi. Mọi lần gửi đều in ra dòng "GIẢ LẬP MQTT"."""
+    if not fake_allowed(config.customer, device.home_name):
+        raise FakeNotAllowed(f"Không được gửi bản tin giả tới {config.customer} / {device.home_name}: "
+                             "thêm cặp tài khoản:nhà vào HUNONIC_FAKE_MQTT_ALLOW nếu đây là nhà test.")
+    if not topic.startswith("u/") or any(c in topic for c in "#+"):
+        raise OracleError(f"Topic không hợp lệ cho bản tin giả: {topic}")
+    text = payload if isinstance(payload, str) else json.dumps(payload, separators=(",", ":"))
+    decryptor = Decryptor(config.helper)
+    try:
+        request = ({"op": "encrypt", "mode": "mesh", "netkey": device.netkey, "appkey": device.appkey, "text": text}
+                   if device.mode == "mesh" else {"op": "encrypt", "mode": device.mode, "key": device.root_id, "text": text})
+        reply = decryptor.call(request)
+        if not reply.get("ok"):
+            raise OracleError(f"Không mã hoá được bản tin giả: {reply.get('error')}")
+        b64 = reply["b64"]
+        check = decryptor.decrypt(device, base64.b64decode(b64))
+        if (check or "").strip() != text:
+            raise OracleError("Mã hoá xong giải mã lại không khớp: dừng, không gửi.")
+    finally:
+        decryptor.close()
+    import paho.mqtt.client as mqtt
+
+    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"artemis-fake-{int(time.time())}")
+    if config.mqtt_user:
+        client.username_pw_set(config.mqtt_user, config.mqtt_password)
+    client.connect(config.mqtt_host, config.mqtt_port, keepalive=30)
+    client.loop_start()
+    try:
+        info = client.publish(topic, base64.b64decode(b64), qos=1)
+        info.wait_for_publish(timeout)
+        if not info.is_published():
+            raise OracleError(f"Broker không xác nhận bản tin giả trên {topic}.")
+    finally:
+        client.loop_stop()
+        client.disconnect()
+    log(f"GIẢ LẬP MQTT → {topic}: {text}")
+    return b64
+
+
 # ── CLI dò định dạng ─────────────────────────────────────────────────────
 def main() -> None:
     parser = argparse.ArgumentParser(description="Oracle MQTT Hunonic")
