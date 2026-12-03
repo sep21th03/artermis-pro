@@ -1046,7 +1046,10 @@ def sheet_option(device, label):
     while True:
         tree = device.tree()
         nodes = [row for row in tree.iter("node") if row.get("package") == PACKAGE]
-        rows = [row for row in nodes if any(i.startswith("action-sheet-option-") for i in ids(row))]
+        # Hàng của sheet: action-sheet-option-<i>, hoặc testID riêng mà RegimesAlarm gắn cho một số
+        # lựa chọn (alarm-action-on/off). "alarm-action" (ô Hành động của form) không phải hàng sheet.
+        rows = [row for row in nodes if any(i.startswith("action-sheet-option-")
+                                            or (i.startswith("alarm-action-") and i != "alarm-action") for i in ids(row))]
         if not rows:
             # APK không có testID: lấy các hàng bấm được trong khối sheet chứa tiêu đề
             # "Chọn hành động" (không lấy công tắc "Chạy hẹn giờ sau khi thiết bị online"

@@ -816,7 +816,10 @@ class Runner:
             _remember_session(self.serial, account, house)
             hints = self._scenario().ROOM_HINTS
             hints.clear()
+            roots = self._scenario().ROOT_TYPES
+            roots.clear()
             for device in devices:
+                roots[" ".join(device.name.split()).casefold()] = device.root_type
                 self._cloud.setdefault(_fold(device.name), []).append(device)
                 if device.room_name:
                     hints[" ".join(device.name.split()).casefold()] = device.room_name
@@ -903,7 +906,9 @@ class Runner:
 
     def op_create_scene_auto(self, step):
         module = self._scene_auto()
-        scene = module.SceneAuto(self.flows, self.device, say)
+        roots = {name: devices[0].root_type for name, devices in self._cloud_index().items()
+                 if len({d.root_type for d in devices}) == 1}
+        scene = module.SceneAuto(self.flows, self.device, say, roots)
         name = step.get("name") or f"ARTEMIS {time.strftime('%H%M%S')}"
         taken: set[str] = set()
         result = scene.create(

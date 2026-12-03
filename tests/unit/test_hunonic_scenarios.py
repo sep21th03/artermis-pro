@@ -376,3 +376,19 @@ def test_timer_falls_back_to_history_when_mqtt_cannot_decode(timer_run, capsys):
     scenarios.verify_timer_fire(flows, device, "bật", "Công tắc 8", oracle=Recorder())
     out = capsys.readouterr().out
     assert "đối chiếu Lịch sử" in out and "lệch +3.0s" in out and "theo Lịch sử thiết bị" in out
+
+
+def test_timer_goes_straight_to_llm_when_the_profile_says_the_form_differs(timer_run, monkeypatch, capsys):
+    clock, _, device, history = timer_run
+    flows = AgentTimerFlows(clock, lambda hhmm: {"alarm-row-off_9": [hhmm, "- Bật"]})
+    tried = []
+    original = flows.run_timer
+    flows.run_timer = lambda *a: (tried.append(a[1]), original(*a))[1]
+    monkeypatch.setitem(scenarios.ROOT_TYPES, "bộ đa năng", "iogateway")
+    start = clock.t
+    history.append(_entry("bật", 1_796_120_460 + 2))  # mốc LLM 17:21: tính từ lúc bắt đầu, không mất 40s thử Test ID
+    scenarios.verify_timer_fire(flows, device, "bật", "Bộ đa năng", agent=flows.agent)
+    out = capsys.readouterr().out
+    assert "hồ sơ app cho iogateway" in out and "Chọn đầu ra" in out
+    assert "timer.create_device_timer" not in tried
+    assert start == 1_796_120_000.0

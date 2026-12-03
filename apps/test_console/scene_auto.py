@@ -22,6 +22,23 @@ import unicodedata
 
 PLUS = "\U000f0415"
 STATES = ("bật", "tắt")
+try:
+    import device_profiles as _profiles
+except ImportError:  # chạy dạng package
+    from apps.test_console import device_profiles as _profiles
+
+
+def _known_states() -> set[str]:
+    """Mọi nhãn trạng thái mà màn chọn thiết bị có thể hiện (mô phỏng từ app): Bật, Tắt, Mở cửa,
+    Phát hiện khói… — để đọc đúng trạng thái của cả thiết bị không phải công tắc."""
+    labels = set(STATES)
+    for root in _profiles.load():
+        for mode in ("auto_condition", "auto_action", "manual_action"):
+            labels.update(label.casefold() for label in _profiles.scene_cycle(root, mode).get("labels") or [])
+    return labels - {"không chọn"}
+
+
+PICKER_STATES = _known_states()
 
 
 def _clean(text: str) -> str:
@@ -64,8 +81,11 @@ _CONNECTIVITY = {"lan", "wifi", "rf", "sim", "ble", "ir"}
 
 
 class SceneAuto:
-    def __init__(self, flows, device, say=print):
+    def __init__(self, flows, device, say=print, root_types=None):
         self.flows, self.device, self.say = flows, device, say
+        #: tên (đã gấp dấu) → root_type, từ danh sách API; để tra hồ sơ màn chọn thiết bị.
+        self.root_types = {_fold(k): v for k, v in (root_types or {}).items()}
+        self.mode = "auto_condition"
 
     # Tiện ích tìm nút -------------------------------------------------------
     def nodes(self):
@@ -152,7 +172,7 @@ class SceneAuto:
                 parts.pop(0)  # nhãn của nút meta (bản build có testID)
             if not texts or not parts or not _glyph(parts[0]):
                 continue  # dòng thiết bị: desc bắt đầu bằng icon, rồi tên
-            state = next((t.casefold() for t in texts[1:] if t.casefold() in STATES), "")
+            state = next((t.casefold() for t in texts[1:] if t.casefold() in PICKER_STATES), "")
             meta = next((c for c in element.iter("node")
                          if c.get("resource-id", "").rsplit("/", 1)[-1].startswith("device-type-")), None)
             items.append(PickerItem(
@@ -172,6 +192,8 @@ class SceneAuto:
         for _ in range(swipes):
             items = self.picker_items()
             for item in items:
+                if item.root_type:
+                    self.root_types.setdefault(_fold(item.name), item.root_type)
                 seen.setdefault(item.name, item)
             names = tuple(item.name for item in items)
             if names == previous or not items:
@@ -195,7 +217,17 @@ class SceneAuto:
         Không chọn → Bật → Tắt, rồi "Lưu lại"; dòng trên màn sửa hiện "Đã chọn N đầu ra".
         ``outputs``: danh sách số thứ tự đầu ra, "all", hoặc None (= đầu ra 1).
         """
-        for _ in range(4):
+        root = self.root_types.get(_fold(name)) or ""
+        taps = 4
+        if root and not outputs:
+            plan = _profiles.scene_plan(root, self.mode, state)
+            if plan["taps"] == 0 and "màn" in plan.get("reason", "") and "IO_GATEWAY" not in plan["reason"]:
+                raise SceneError(f"{name} ({root}): {plan['reason']}; bộ thực thi chưa hỗ trợ, giao LLM.")
+            if plan["taps"] == 0 and "vòng nhãn" in plan.get("reason", ""):
+                raise SceneError(f"{name} ({root}) không có trạng thái '{state}': {plan['reason']}.")
+            if plan["taps"]:
+                taps = plan["taps"] + 1  # đủ một vòng, không chạm thừa
+        for _ in range(taps):
             item = self._find_item(name)
             if item.state == state and outputs is None:
                 return state
@@ -255,6 +287,7 @@ class SceneAuto:
     # Tạo -------------------------------------------------------------------
     def add_part(self, section: str, title: str, choose) -> list[tuple[str, str]]:
         """Thêm điều kiện/hành động thiết bị. ``choose(items)`` → [(tên, trạng thái)]."""
+        self.mode = "auto_condition" if section == "Điều kiện" else "auto_action"
         self.device.tap(self.plus_beside(section))
         self.tap_text("Chọn thiết bị", "mục Chọn thiết bị")
         self.wait_text(title)

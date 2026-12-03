@@ -117,6 +117,7 @@ def parse_history(tree, package: str, clock: PhoneClock, name: str = "") -> list
 
 _ROOM_COUNT = re.compile(r"^Thiết bị \((\d+)\)$")
 #: Tên thiết bị (casefold) → phòng, do chương trình test điền từ danh sách API của nhà đang mở.
+ROOT_TYPES: dict[str, str] = {}  # tên thiết bị (gọn, chữ thường) → root_type, từ API
 ROOM_HINTS: dict[str, str] = {}
 
 
@@ -275,6 +276,14 @@ def _leave_to_list(flows, device) -> None:
         time.sleep(0.5)
 
 
+def _device_profiles():
+    try:
+        import device_profiles
+    except ImportError:
+        from apps.test_console import device_profiles
+    return device_profiles
+
+
 def _timer_list(run, flows, device, name: str) -> dict:
     """Mở danh sách Hẹn giờ của ``name`` và chụp lại mọi lịch đang có."""
     _leave_to_list(flows, device)
@@ -339,6 +348,11 @@ def verify_timer_fire(flows, device, action: str, name: str, storage: str = "", 
     try:
         run.card(name)
         try:
+            root = ROOT_TYPES.get(" ".join(name.split()).casefold(), "")
+            if root and agent is not None:
+                mode, reason = _device_profiles().timer_support(root, action)
+                if mode == "llm":  # biết trước form không khớp: khỏi thử Test ID ~30s rồi mới giao
+                    raise RuntimeError(f"hồ sơ app cho {root}: {reason}")
             created = flows.run_timer(device, "timer.create_device_timer", name, "", hhmm, action, storage)
         except RuntimeError as error:
             if agent is None:

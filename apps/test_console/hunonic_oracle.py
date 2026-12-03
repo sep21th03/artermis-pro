@@ -212,6 +212,7 @@ class CloudDevice:
     netkey: str = ""
     appkey: str = ""
     value: str = ""
+    device_addr: str = ""  # địa chỉ trong mạng mesh của gateway (gateway_child_info.device_addr)
 
     @property
     def mode(self) -> str:
@@ -241,6 +242,7 @@ class CloudDevice:
             online=None if raw.get("active") is None and raw.get("state") is None else
             str(raw.get("state", raw.get("active"))) in {"1", "true", "True"},
             netkey=str(keys.get("netkey") or ""), appkey=str(keys.get("appkey") or ""), value=text("value"),
+            device_addr=str(keys.get("device_addr") if keys.get("device_addr") is not None else ""),
         )
 
 
@@ -348,6 +350,76 @@ class Decryptor:
 _ON, _OFF = "bật", "tắt"
 
 
+_NOT_CONTROL = (False, None)
+
+
+def _code_state(code: Any, channel: str) -> str | None:
+    """Mã hành động chung của app: kênh k bật = 2k-1, tắt = 2k (SwitchCmdNew.getCodeActionTurn,
+    LanCmd.cmdControl, IoGatewayModuleCmd); 0 = giữ nguyên."""
+    if not isinstance(code, int) or code < 1 or str((code + 1) // 2) != (channel or "1"):
+        return None
+    return _ON if code % 2 else _OFF
+
+
+def control_state(data: dict, device: CloudDevice) -> tuple[bool, str | None]:
+    """(nhận ra định dạng lệnh điều khiển?, trạng thái của *đúng* thiết bị này hoặc None).
+
+    Định dạng lấy bằng cách chạy chính hàm bật/tắt của app cho mọi root_type
+    (tools/hunonic_sim/profiles.js → kb/hunonic-device-profiles.json):
+      MQTT  {"<root>":0,"action":mã}                    công tắc wifi, bộ đa năng, LED…
+            {"<root>":0,"actions":[mã kênh1, mã kênh2…]} công tắc SIM (swsimv2/v3)
+            {"<root>":1,"actions":[mã…]}                 bộ đa năng nhiều đầu ra (hẹn giờ/ngữ cảnh)
+            {"<root>":15,"output":[mã…]}                 bộ đa năng báo trạng thái mọi đầu ra
+      LAN   {"gateway":50,"device_addr":A,"action":mã}   công tắc mesh
+            {"gateway":998|1002,"dev":[{"addr":A,"acts":[mã]}]}  mesh đời mới / gộp lệnh
+            {"gateway":610|617,"addr":A,"action":1|2}    DALI master / SwDled bật tắt cả mạng
+            {"gateway":612,"device_addr":A,"group_ids":[…]} nhóm DALI (index_in_root-2)
+    Phản hồi có "result": 0 (thiết bị từ chối) không tính.
+    """
+    if str(data.get("result", 1)) == "0":
+        return True, None
+    root = getattr(device, "root_type", "")
+    channel = str(device.index_in_root or "1")
+    addr = str(getattr(device, "device_addr", "") or "")
+    head = data.get(root) if root else None
+    if head is not None:
+        head = str(head)
+        if head == "0" and "action" in data:
+            return True, _code_state(data["action"], channel)
+        if head == "0" and isinstance(data.get("actions"), list):  # SIM: vị trí cặp kênh
+            codes = data["actions"]
+            index = int(channel) - 1 if channel.isdigit() else 0
+            return True, _code_state(codes[index], channel) if 0 <= index < len(codes) else None
+        if head in {"1", "15"}:
+            codes = data.get("actions") if head == "1" else data.get("output")
+            if isinstance(codes, list):
+                mine = [c for c in codes if _code_state(c, channel)]
+                return True, _code_state(mine[0], channel) if mine else None
+        return _NOT_CONTROL
+    gateway = str(data.get("gateway", ""))
+    if not gateway:
+        return _NOT_CONTROL
+    if gateway == "50" and "action" in data:
+        return True, _code_state(data["action"], channel) if str(data.get("device_addr")) == addr else None
+    if gateway in {"998", "1002"} and isinstance(data.get("dev"), list):
+        for item in data["dev"]:
+            if isinstance(item, dict) and str(item.get("addr")) == addr:
+                for code in item.get("acts") or []:
+                    if (state := _code_state(code, channel)):
+                        return True, state
+        return True, None
+    if gateway in {"610", "617"} and "action" in data:
+        if str(data.get("addr")) != addr:
+            return True, None
+        return True, {1: _ON, 2: _OFF}.get(data["action"])
+    if gateway == "612" and isinstance(data.get("group_ids"), list):
+        if str(data.get("device_addr")) != addr or not channel.isdigit():
+            return True, None
+        groups, index = data["group_ids"], int(channel) - 2
+        return True, {1: _ON, 2: _OFF}.get(groups[index]) if 0 <= index < len(groups) else None
+    return _NOT_CONTROL
+
+
 def payload_state(data: Any, device: CloudDevice) -> str | None:
     """``bật`` / ``tắt`` của đúng kênh thiết bị trong một payload đã giải mã, hoặc None.
 
@@ -366,24 +438,10 @@ def payload_state(data: Any, device: CloudDevice) -> str | None:
                     if key in data), None)
     if channel is not None and channel != str(device.index_in_root):
         return None
-    # Lệnh/phản hồi điều khiển công tắc (SwitchCmdNew.getCmdTurnOnOffWithAction):
-    # {"<root_type>": 0, "action": mã} với mã = index_in_root*2, trừ 1 nếu bật.
-    # Đo trên wswitch3v kênh 1 (02/12/2026): bật → action 1, tắt → action 2, phản hồi có "result": 1.
-    root = getattr(device, "root_type", "")
-    # Bộ đa năng (iogateway): lệnh nhiều đầu ra {"<root>":1,"actions":[mã...]} (hẹn giờ/ngữ cảnh,
-    # IoGatewayModuleCmd.controlMultiOutput) và báo trạng thái {"<root>":15,"output":[mã...]};
-    # mỗi mã theo cùng quy tắc kênh*2 (-1 nếu bật). Đo 03/12/2026: đầu ra 1 bật → output[0]=1.
-    codes = data.get("actions") if str(data.get(root)) == "1" else data.get("output") if str(data.get(root)) == "15" else None
-    if root and isinstance(codes, list) and channel is None:
-        mine = [c for c in codes if isinstance(c, int) and c >= 1 and str((c + 1) // 2) == str(device.index_in_root or "1")]
-        return (_ON if mine[0] % 2 else _OFF) if mine else None
-    if root and str(data.get(root)) == "0" and isinstance(data.get("action"), int) and channel is None:
-        code = data["action"]
-        if code < 1 or str(data.get("result", 1)) == "0":
-            return None
-        if str((code + 1) // 2) != str(device.index_in_root or "1"):
-            return None
-        return _ON if code % 2 else _OFF
+    if channel is None:
+        known, state = control_state(data, device)
+        if known:
+            return state
     if channel is None and multi:
         nested = data.get(str(device.index_in_root))
         return _turn(nested) if nested is not None else None
