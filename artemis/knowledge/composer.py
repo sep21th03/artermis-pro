@@ -648,8 +648,8 @@ def _dimension_value(entry: TaskKnowledge, dimension: StateDimension, goal_value
     """Giá trị mà việc này (hoặc mục tiêu cuối) nêu cho trạng thái ``dimension``.
 
     **Giá trị là định danh, không phải cả mệnh đề.**  Đo trên lần chạy thật: bước phân tích
-    mục tiêu trả ``target`` = ``"0972842548 mật khẩu (Hoa21092003)"``, nên lấy nguyên ``target``
-    làm giá trị sẽ sinh dòng "tài khoản đang đăng nhập LÀ «0972842548 mật khẩu (Hoa21092003)»"
+    mục tiêu trả ``target`` = ``"0972842548 mật khẩu (matkhau_test)"``, nên lấy nguyên ``target``
+    làm giá trị sẽ sinh dòng "tài khoản đang đăng nhập LÀ «0972842548 mật khẩu (matkhau_test)»"
     — vừa sai (không tài khoản nào tên như vậy) vừa kéo mật khẩu vào phép so sánh.  Ở đây lấy
     **định danh** trong câu tester (``identity_tokens``) trước, và chỉ nhận cả ``target`` khi nó
     ngắn — tức đúng là một giá trị ("0999", "nhà Dled").

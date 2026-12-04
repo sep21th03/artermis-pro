@@ -286,7 +286,7 @@ def violated_precondition(workflow: Workflow, prompt: str) -> str | None:
 
     **Vì sao cần chốt tất định này.**  Việc chọn cách làm do model đọc mô tả KB quyết định, và
     nó **không ổn định giữa các lần chạy**: cùng câu
-    ``đăng nhập tài khoản 0972842548 mật khẩu (Hoa21092003) chuyển nhà sang nhà Dled``, có lần
+    ``đăng nhập tài khoản 0972842548 mật khẩu (matkhau_test) chuyển nhà sang nhà Dled``, có lần
     chọn đúng ``auth.login_password``, có lần chọn ``auth.switch_account`` — vốn ghi rõ điều
     kiện trước là *"Promt chỉ ghi mỗi tài khoản không ghi mật khẩu"*.  Prompt khi đó vừa mang
     mật khẩu vừa hướng dẫn luồng "tài khoản đã lưu": mâu thuẫn ngay trong chính prompt.

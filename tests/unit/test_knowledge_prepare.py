@@ -693,7 +693,7 @@ def prepare_login(service, synth=None, prompt=LOGIN_PROMPT, **kwargs):
 
 #: Câu tester thật có mật khẩu (đúng ca đã hỏng: prompt mang mật khẩu mà vẫn đi theo luồng
 #: "tài khoản đã lưu", vốn ghi rõ điều kiện "promt chỉ ghi mỗi tài khoản không ghi mật khẩu").
-WITH_PASSWORD = "đăng nhập tài khoản 0972842548 mật khẩu (Hoa21092003)"
+WITH_PASSWORD = "đăng nhập tài khoản 0972842548 mật khẩu (matkhau_test)"
 
 #: Hai ứng viên dựng theo đúng hình dạng KB thật: tên/alias hoà nhau về mọi kênh trùng từ, nên
 #: **thứ tự truy hồi** là thứ duy nhất còn quyết định — đúng cách lần chạy thật đã chọn sai.

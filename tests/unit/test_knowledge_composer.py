@@ -770,10 +770,10 @@ def test_the_condition_is_bound_to_the_value_the_tester_named():
 
 
 def test_the_value_is_the_identifier_not_the_whole_clause():
-    """``target`` thật có thể là "0972842548 mật khẩu (Hoa21092003)" — giá trị phải là số điện thoại.
+    """``target`` thật có thể là "0972842548 mật khẩu (matkhau_test)" — giá trị phải là số điện thoại.
 
     Đo trên lần chạy thật: lấy nguyên ``target`` sinh dòng "tài khoản đang đăng nhập LÀ
-    «0972842548 mật khẩu (Hoa21092003)»" — sai, và kéo mật khẩu vào phép so sánh.
+    «0972842548 mật khẩu (matkhau_test)»" — sai, và kéo mật khẩu vào phép so sánh.
     """
     login = workflow("auth.login_password", "Đăng nhập", steps=["Nút Đăng nhập"])
 
@@ -782,7 +782,7 @@ def test_the_value_is_the_identifier_not_the_whole_clause():
             entry(
                 "đăng nhập tài khoản",
                 primary=login,
-                target="0972842548 mật khẩu (Hoa21092003)",
+                target="0972842548 mật khẩu (matkhau_test)",
                 condition="chỉ khi chưa đăng nhập bằng tài khoản 0972842548",
             )
         ],

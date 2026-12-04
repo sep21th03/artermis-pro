@@ -1790,7 +1790,7 @@ def _demote_violating_primaries(entries: list[TaskKnowledge], original: str) -> 
     **Vì sao là bước riêng, không nằm trong nhánh chọn của model.**  Cách làm chính có thể đến
     từ hai đường: model đọc mô tả KB (không ổn định giữa các lần chạy) **hoặc** tầng phân loại
     theo từ khi model trả JSON hỏng.  Đo thật: câu
-    ``đăng nhập tài khoản 0972842548 mật khẩu (Hoa21092003) …`` có lần chọn đúng
+    ``đăng nhập tài khoản 0972842548 mật khẩu (matkhau_test) …`` có lần chọn đúng
     ``auth.login_password``, có lần model hỏng nên tầng theo từ chọn ``auth.switch_account`` —
     vốn ghi rõ điều kiện *"promt chỉ ghi mỗi tài khoản không ghi mật khẩu"* trong khi câu tester
     có mật khẩu.  Kiểm ở *cuối* thì cả hai đường đều bị chốt như nhau.
