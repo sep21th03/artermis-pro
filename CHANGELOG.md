@@ -658,7 +658,7 @@
   phòng (`status=llm`). Suite: 3099+ passed, 4 lỗi có sẵn không liên quan.
 
 - **Prompt mang mật khẩu mà vẫn đi theo luồng "tài khoản đã lưu" (`auth.switch_account`).**
-  Câu tester `đăng nhập tài khoản 0972842548 mật khẩu (Hoa21092003) chuyển nhà sang nhà Dled`
+  Câu tester `đăng nhập tài khoản 0972842548 mật khẩu (đã ẩn) chuyển nhà sang nhà Dled`
   có mật khẩu, nên cách làm đúng là `auth.login_password`; nhưng prompt sinh ra lại hướng dẫn
   agent *mở danh sách tài khoản đã lưu rồi chạm đúng dòng* — và **in kèm chính điều kiện trước
   của `switch_account`**: "Promt chỉ ghi mỗi tài khoản không ghi mật khẩu". Prompt vì thế vừa
